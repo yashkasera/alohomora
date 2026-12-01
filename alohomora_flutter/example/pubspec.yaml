@@ -1,0 +1,22 @@
+name: alohomora_flutter_example
+description: Demonstrates the alohomora_flutter plugin.
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dio: ">=5.0.0 <6.0.0"
+  http: ">=1.0.0 <2.0.0"
+  alohomora_flutter:
+    path: ../
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

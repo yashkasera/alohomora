@@ -1,0 +1,37 @@
+name: alohomora_flutter
+description: >-
+  Flutter bridge for Alohomora — stream network traffic, distributed traces,
+  events, and errors from a debug Flutter app to the Alohomora desktop console.
+version: 1.5.0
+homepage: https://github.com/yashkasera/Alohomora
+repository: https://github.com/yashkasera/Alohomora
+
+environment:
+  # Swift Package Manager plugin support is required on the consuming app.
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Shipped interceptors bridge the two dominant Flutter HTTP clients into
+  # Alohomora.recordTraffic. Both are widely used already; a future release could
+  # split them into companion packages to keep them off apps that use neither.
+  dio: ">=5.0.0 <6.0.0"
+  http: ">=1.0.0 <2.0.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ">=4.0.0"
+  # Codegen for the type-safe host bridge. Run: dart run pigeon --input pigeons/alohomora_api.dart
+  pigeon: ">=22.0.0 <26.0.0"
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: io.github.yashkasera.alohomora_flutter
+        pluginClass: AlohomoraFlutterPlugin
+      ios:
+        pluginClass: AlohomoraFlutterPlugin

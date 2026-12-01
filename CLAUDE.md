@@ -660,6 +660,17 @@ translation patterns.
   leading to false negatives
 - `alohomoraURLSessionConfiguration()` is required to intercept URLSession; `URLSession.shared`
   cannot be intercepted
+- **AlohomoraKit must not export SQLite.** Room's bundled driver compiles SQLite into the dynamic
+  framework; exported, ld bound host components' `sqlite3_*` calls to it (a host's sqflite had
+  no other provider), so the host silently ran on Alohomora's SQLite in debug and called null in a
+  release that strips the framework. The framework links with `-unexported_symbol _sqlite3_*`;
+  check `nm -gU AlohomoraKit | grep -c _sqlite3_` is 0 after touching its binaries or native deps.
+- **Stripping AlohomoraKit from a Flutter release is the host's job**, not the plugin's: Xcode
+  builds package targets with debug settings under custom configuration names, so
+  `.when(configuration: .debug)` cannot gate a flavored app. The host weak-links
+  (`-weak_framework AlohomoraKit`, non-Debug Runner configs only) and runs
+  `alohomora_flutter/scripts/strip-alohomora-release.sh`. A native host app can instead compile
+  its call sites out and weaken the load command.
 - iOS sheet presentation uses `UIViewControllerRepresentative` wrapping the Compose
   `ComposeViewController`
 - The nav stack on iOS is managed by SwiftUI, not Compose (outer shell in Swift, inner console in

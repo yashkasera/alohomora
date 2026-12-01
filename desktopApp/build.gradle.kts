@@ -11,7 +11,10 @@ kotlin {
     jvmToolchain(17)
 }
 
+// Shares the canonical `alohomora.version` by default; set `alohomora.desktop.version` only to
+// give the desktop app its own release train.
 val desktopVersion: String = providers.gradleProperty("alohomora.desktop.version")
+    .orElse(providers.gradleProperty("alohomora.version"))
     .getOrElse("0.0.0")
 
 val generateVersionProperties by tasks.registering {

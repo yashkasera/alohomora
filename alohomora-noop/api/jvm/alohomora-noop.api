@@ -10,7 +10,10 @@ public final class io/github/yashkasera/alohomora/Alohomora {
 	public final fun getDebugConfig (Ljava/lang/String;)Ljava/lang/String;
 	public final fun getPlugins ()Ljava/util/List;
 	public final fun init ()V
+	public final fun isDevToolsServerRunning ()Z
+	public final fun isInitialized ()Z
 	public final fun isReplaySupported ()Z
+	public final fun openConsole ()V
 	public final fun publishPluginData (Ljava/lang/String;)V
 	public final fun recordError (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun recordError (Ljava/lang/Throwable;Ljava/lang/String;)V

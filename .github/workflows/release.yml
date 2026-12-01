@@ -102,7 +102,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Build DMG and PKG
-        run: ./gradlew :desktopApp:packageDmg :desktopApp:packagePkg -Palohomora.desktop.version=${{ inputs.version }}
+        # Desktop shares the canonical alohomora.version now (its build.gradle.kts falls back to it),
+        # so the release passes one number for every artifact.
+        run: ./gradlew :desktopApp:packageDmg :desktopApp:packagePkg -Palohomora.version=${{ inputs.version }}
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v7
@@ -195,6 +197,13 @@ jobs:
           token: ${{ secrets.PUSH_TOKEN }}
           fetch-depth: 0
 
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
       - name: Download DMG artifact
         uses: actions/download-artifact@v8
         with:
@@ -213,18 +222,25 @@ jobs:
           name: AlohomoraKit.xcframework.zip
           path: xcframework
 
-      - name: Update Package.swift with checksum
+      # One task stamps the version + freshly built XCFramework checksum into every ecosystem that
+      # cannot read a Gradle property: the SDK's root Package.swift, and the Flutter plugin's
+      # pubspec.yaml (its Android pins read from it) and its own Package.swift. The tag then carries a
+      # tree where the Flutter plugin already references this exact release — which pub.dev's
+      # automated publishing (see publish-flutter.yml) verifies against the tag.
+      - name: Sync version + checksum into Package.swift and the Flutter plugin
         run: |
           CHECKSUM=$(sha256sum xcframework/AlohomoraKit.xcframework.zip | awk '{print $1}')
-          sed -i "s|url: \".*AlohomoraKit.xcframework.zip\"|url: \"https://github.com/yashkasera/Alohomora/releases/download/v${{ inputs.version }}/AlohomoraKit.xcframework.zip\"|" Package.swift
-          sed -i "s|checksum: \"[a-f0-9]*\"|checksum: \"${CHECKSUM}\"|" Package.swift
+          ./gradlew syncVersions \
+            -Palohomora.version=${{ inputs.version }} \
+            -Palohomora.xcframeworkChecksum=$CHECKSUM
 
       - name: Commit, tag, and push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Package.swift
-          git commit -m "chore: update Package.swift for v${{ inputs.version }}"
+          git add Package.swift alohomora_flutter/pubspec.yaml \
+            alohomora_flutter/ios/alohomora_flutter/Package.swift
+          git commit -m "chore: release v${{ inputs.version }} (Package.swift + Flutter plugin)"
           # main may have advanced since checkout; rebase so the push can't strand a published-but-
           # untagged release on a non-fast-forward.
           git pull --rebase origin main
