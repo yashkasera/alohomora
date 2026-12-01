@@ -23,6 +23,58 @@ allprojects {
     version = libVersion
 }
 
+/**
+ * Propagates the canonical [libVersion] into the files no Gradle consumer reads — the Flutter
+ * plugin's `pubspec.yaml` and the two `Package.swift` manifests (SPM and pub live in ecosystems
+ * that cannot read a Gradle property at build time). The plugin's Android pins are not stamped:
+ * `alohomora_flutter/android/build.gradle.kts` reads its version from that `pubspec.yaml`.
+ *
+ * The XCFramework `checksum` is a hash of the built artifact, so it is only known at release time:
+ * pass it with `-Palohomora.xcframeworkChecksum=<sha256>` and both `Package.swift` files are
+ * updated; omit it locally and the checksum is left untouched. The release workflow supplies it.
+ *
+ * Run `./gradlew syncVersions` after bumping `alohomora.version`, or let the release workflow do it.
+ */
+tasks.register("syncVersions") {
+    group = "release"
+    description = "Writes alohomora.version into the Flutter plugin + Package.swift files."
+    val version = libVersion
+    val checksum = providers.gradleProperty("alohomora.xcframeworkChecksum").orNull
+    val rootDir = layout.projectDirectory
+    doLast {
+        fun rewrite(path: String, transform: (String) -> String) {
+            val f = rootDir.file(path).asFile
+            f.writeText(transform(f.readText()))
+            logger.lifecycle("syncVersions: updated $path")
+        }
+
+        rewrite("alohomora_flutter/pubspec.yaml") {
+            it.replace(Regex("(?m)^version: .*$"), "version: $version")
+        }
+        fun rewritePackageSwift(path: String) = rewrite(path) {
+            var text = it.replace(
+                Regex("""releases/download/v[^/]+/AlohomoraKit\.xcframework\.zip"""),
+                "releases/download/v$version/AlohomoraKit.xcframework.zip",
+            )
+            if (checksum != null) {
+                text = text.replace(Regex("""checksum: "[^"]*""""), """checksum: "$checksum"""")
+            }
+            text
+        }
+
+        // The Flutter plugin's manifest always tracks the canonical version (it targets the
+        // upcoming release); its checksum is filled only when one is supplied.
+        rewritePackageSwift("alohomora_flutter/ios/alohomora_flutter/Package.swift")
+
+        // The SDK's root Package.swift must keep pointing at the last *published* release until the
+        // next one ships, or `main`'s SPM resolves to an artifact that does not exist. Only the
+        // release workflow, which has the freshly built checksum, may advance it.
+        if (checksum != null) {
+            rewritePackageSwift("Package.swift")
+        }
+    }
+}
+
 apiValidation {
     ignoredProjects += listOf("showcaseApp", "desktopApp", "alohomora-common")
 

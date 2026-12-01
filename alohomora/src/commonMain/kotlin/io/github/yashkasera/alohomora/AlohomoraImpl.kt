@@ -28,6 +28,7 @@ import io.github.yashkasera.alohomora.devtools.DevToolsActionRegistry
 import io.github.yashkasera.alohomora.devtools.DevToolsDatabaseOverrides
 import io.github.yashkasera.alohomora.devtools.DevToolsPluginDataRegistry
 import io.github.yashkasera.alohomora.devtools.DevToolsRuntime
+import io.github.yashkasera.alohomora.devtools.DevToolsServerStatus
 import io.github.yashkasera.alohomora.devtools.FeatureFlagStore
 import io.github.yashkasera.alohomora.di.initKoin
 import io.github.yashkasera.alohomora.domain.repository.ErrorRepository
@@ -385,6 +386,21 @@ internal object AlohomoraImpl {
         val runtime = koin?.get<DevToolsRuntime>() ?: return
         runtime.stop()
     }
+
+    /** True once [initInternal] has built the Koin container. See the deferral note on `openConsole`. */
+    val isInitialized: Boolean get() = koinApplication != null
+
+    /**
+     * Whether the DevTools server currently holds a bound listener.
+     *
+     * Reads the process-global [DevToolsServerStatus] rather than resolving [DevToolsRuntime], so it
+     * never opens the database as a side effect of a liveness check. Lets the Flutter plugin defer to
+     * a server the native host already started instead of racing to bind a second one.
+     */
+    val isDevToolsServerRunning: Boolean get() = DevToolsServerStatus.isRunning
+
+    /** Presents the in-app console. The programmatic equivalent of a shake, for hosts with no shake. */
+    fun openConsole() = openConsoleInternal()
 
     fun registerAppDatabase(name: String, path: String?) {
         DevToolsDatabaseOverrides.include(name, path)

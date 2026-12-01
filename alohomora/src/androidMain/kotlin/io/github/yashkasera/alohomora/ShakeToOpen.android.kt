@@ -16,6 +16,18 @@ import kotlin.math.sqrt
 internal actual fun installShakeToOpen() = Unit
 
 /**
+ * Presents the console on demand, resolving the application `Context` from the library's own Koin
+ * container. Returns silently before init or if no `Context` is registered — the console cannot exist
+ * yet either way. Unlike a shake, this ignores [ShakeToOpenState]; an explicit call is the request.
+ */
+internal actual fun openConsoleInternal() {
+    val context = runCatching {
+        AlohomoraImpl.koinApplication?.koin?.getOrNull<Context>()
+    }.getOrNull() ?: return
+    AndroidShakeToOpen.open(context)
+}
+
+/**
  * Registers a process-wide accelerometer listener that launches [DevToolsActivity] on a shake.
  *
  * Installed once from [AlohomoraInitializer], after [ActivityTracker] is attached so a shake can
@@ -40,13 +52,21 @@ internal object AndroidShakeToOpen {
 
     private fun launchConsole(context: Context) {
         if (!ShakeToOpenState.enabled) return
+        open(context)
+    }
+
+    /**
+     * Launches [DevToolsActivity] regardless of [ShakeToOpenState]. Shared by the shake path (gated
+     * above) and `Alohomora.openConsole()` (ungated — an explicit call is the intent).
+     */
+    fun open(context: Context) {
         val activity = ActivityTracker.currentActivity
-        // Already looking at the console — a shake here would just relaunch it onto itself.
+        // Already looking at the console — relaunching would just stack it onto itself.
         if (activity is DevToolsActivity) return
 
-        // DevToolsActivity is a singleTask Activity in its own task affinity; NEW_TASK routes the
-        // shake into that task rather than stacking the console on top of the host app, and is
-        // mandatory when launching from the application context (no Activity in the foreground).
+        // DevToolsActivity is a singleTask Activity in its own task affinity; NEW_TASK routes into
+        // that task rather than stacking the console on top of the host app, and is mandatory when
+        // launching from the application context (no Activity in the foreground).
         val launcher = activity ?: context.applicationContext
         val intent = Intent(launcher, DevToolsActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -1,0 +1,22 @@
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+pubspec.lock
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Example platform runners are generated with `flutter create .`
+example/android/
+example/ios/
+example/.dart_tool/
+example/build/
+
+# Locally built XCFramework, picked up by ios/alohomora_flutter/Package.swift in place of the
+# release download (README "Building before release"). Never committed or published.
+ios/alohomora_flutter/AlohomoraKit.xcframework/
+
+# SwiftPM / CocoaPods build artifacts (anywhere in the tree)
+.build/
+Package.resolved

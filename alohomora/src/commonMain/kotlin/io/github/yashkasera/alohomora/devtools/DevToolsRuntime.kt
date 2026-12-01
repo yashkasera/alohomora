@@ -119,6 +119,20 @@ internal object DevToolsDefaults {
     const val OTP_REVEAL_GRACE_MILLIS: Long = 400
 }
 
+/**
+ * Process-global mirror of whether the DevTools server is currently bound.
+ *
+ * Exists so `Alohomora.isDevToolsServerRunning` can be answered without resolving the
+ * [DevToolsRuntime] Koin single — which transitively opens `AlohomoraDb` (a synchronous SQLite
+ * open plus `PRAGMA quick_check`) just to read a boolean. Kept in step by [DevToolsRuntime.start],
+ * [DevToolsRuntime.stop], and the bind-result callback. Follows the same one-way-latch shape as
+ * `SpanCaptureRegistry`/`TrafficReplayRegistry`.
+ */
+internal object DevToolsServerStatus {
+    @Volatile
+    var isRunning: Boolean = false
+}
+
 @OptIn(ExperimentalAtomicApi::class)
 internal class DevToolsRuntime(
     private val eventsRepository: EventsRepository,
@@ -168,6 +182,7 @@ internal class DevToolsRuntime(
         // the host app's debuggability decides, so a release build keeps the socket closed. See
         // DevToolsActivation.
         if (!AlohomoraImpl.isDevToolsEnabled()) return false
+        if (_serverState.value.isRunning && listenPort == port) return true
         // Guarded: start() used to add a fresh collector on every call, so toggling the server
         // off and on left two observers driving the same prompt.
         if (!isObservingOtp) {
@@ -186,13 +201,28 @@ internal class DevToolsRuntime(
             port = port,
             lastError = null,
         )
+        DevToolsServerStatus.isRunning = true
         return true
     }
 
     /** Binds the listening socket. Split out so the foreground handler can rebind. */
     private fun bind(port: Int) {
-        // server.start is non-blocking (bind runs on IO dispatcher); always returns true optimistically.
-        server.start(port) { socket ->
+        // server.start is non-blocking (bind runs on IO dispatcher). The optimistic isRunning set by
+        // start() is corrected here once the real bind outcome is known: a port already taken (an
+        // add-to-app host that already owns the server) flips isRunning back to false and records it,
+        // so serverState and DevToolsServerStatus stop claiming a listener that never came up.
+        server.start(
+            port = port,
+            onBindResult = { success ->
+                if (!success) {
+                    _serverState.value = _serverState.value.copy(
+                        isRunning = false,
+                        lastError = "Port $port is already in use",
+                    )
+                    DevToolsServerStatus.isRunning = false
+                }
+            },
+        ) { socket ->
             scope.launch {
                 attachClient(socket)
             }
@@ -228,6 +258,7 @@ internal class DevToolsRuntime(
             hasClient = false,
             port = null,
         )
+        DevToolsServerStatus.isRunning = false
     }
 
     private fun attachClient(socket: DevToolsSocket) {

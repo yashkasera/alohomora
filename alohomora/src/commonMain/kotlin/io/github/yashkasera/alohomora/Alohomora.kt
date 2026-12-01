@@ -112,10 +112,35 @@ object Alohomora {
 
     fun setShakeToOpenEnabled(enabled: Boolean) = AlohomoraImpl.setShakeToOpenEnabled(enabled)
 
+    /**
+     * Starts the DevTools server so the desktop console can connect.
+     *
+     * Gated by DevTools activation like every other entry point: a debuggable host app (Android
+     * `FLAG_DEBUGGABLE`, iOS development signing) or an explicit build decision. A Flutter debug
+     * build satisfies that on both platforms, so there is deliberately no override parameter.
+     * Returns `true` if a listener is coming up (or already running); a bind that loses the port
+     * surfaces later via [isDevToolsServerRunning].
+     */
     fun startDevToolsServer(port: Int = DevToolsDefaults.DEFAULT_PORT): Boolean =
         AlohomoraImpl.startDevToolsServer(port)
 
     fun stopDevToolsServer() = AlohomoraImpl.stopDevToolsServer()
+
+    /** Whether the library has been initialized (Android auto-inits; iOS/Flutter call [init]). */
+    val isInitialized: Boolean get() = AlohomoraImpl.isInitialized
+
+    /**
+     * Whether the DevTools server is currently bound. Cheap to poll (no database open). Lets a host
+     * that embeds Alohomora twice — e.g. add-to-app Flutter over a native integration — defer to the
+     * server already running instead of racing to bind a second one on the same loopback port.
+     */
+    val isDevToolsServerRunning: Boolean get() = AlohomoraImpl.isDevToolsServerRunning
+
+    /**
+     * Opens the in-app console programmatically. The equivalent of a shake, for hosts where shaking
+     * is impractical (emulators, CI) or unavailable (Flutter has no shake wiring of its own).
+     */
+    fun openConsole() = AlohomoraImpl.openConsole()
 
     fun registerAppDatabase(name: String, path: String? = null) =
         AlohomoraImpl.registerAppDatabase(name, path)

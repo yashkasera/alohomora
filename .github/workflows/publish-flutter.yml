@@ -1,0 +1,56 @@
+name: Publish Flutter plugin
+
+# Triggered by the tag that release.yml pushes (with PUSH_TOKEN, so it fires downstream workflows).
+# It must be its own tag-triggered workflow, NOT a job in release.yml: pub.dev automated publishing
+# authenticates via OIDC and verifies the token's git ref against the configured tag pattern. A job
+# in the workflow_dispatch release would present `refs/heads/main`, not the tag, and be rejected.
+on:
+  push:
+    tags:
+      - "v*"
+
+# id-token is the whole point: pub.dev exchanges the GitHub OIDC token for a short-lived publish
+# credential. No PUB_TOKEN secret is stored.
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    name: Publish alohomora_flutter to pub.dev
+    runs-on: ubuntu-latest
+    environment: release
+    defaults:
+      run:
+        working-directory: alohomora_flutter
+    steps:
+      # Checks out the pushed tag, whose tree carries the pubspec version + Package.swift checksum
+      # that release.yml's syncVersions stamped in. pub.dev requires the tag to match `v{{version}}`
+      # and the pubspec version to match the tag.
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      # Fail fast on a tag/pubspec mismatch rather than letting pub.dev reject it opaquely.
+      - name: Verify pubspec version matches the tag
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PUBSPEC=$(grep -E '^version:' pubspec.yaml | awk '{print $2}')
+          if [ "$TAG" != "$PUBSPEC" ]; then
+            echo "::error::Tag v$TAG does not match pubspec version $PUBSPEC"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Dry run first: surfaces packaging/analysis problems without consuming the version number.
+      - name: Validate package
+        run: flutter pub publish --dry-run
+
+      # OIDC auth is automatic under `permissions: id-token: write` once automated publishing is
+      # configured for this package on pub.dev (repository + tag pattern `v{{version}}`).
+      - name: Publish
+        run: flutter pub publish --force

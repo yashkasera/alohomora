@@ -72,6 +72,12 @@ object Alohomora {
 
     fun stopDevToolsServer() = Unit
 
+    val isInitialized: Boolean get() = false
+
+    val isDevToolsServerRunning: Boolean get() = false
+
+    fun openConsole() = Unit
+
     fun registerAppDatabase(name: String, path: String? = null) = Unit
 
     fun excludeAppDatabase(name: String) = Unit

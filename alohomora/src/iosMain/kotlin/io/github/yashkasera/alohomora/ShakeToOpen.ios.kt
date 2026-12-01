@@ -46,6 +46,14 @@ internal actual fun installShakeToOpen() {
     }
 }
 
+/**
+ * Presents the console on demand. Backs `Alohomora.openConsole()`. Presents only if nothing is
+ * already showing, so a repeated call does not stack sheets — unlike the shake path, which toggles.
+ */
+internal actual fun openConsoleInternal() {
+    DevToolsConsoleHost.open()
+}
+
 private var lastShakeSeconds = 0.0
 
 private const val SAMPLE_INTERVAL_SECONDS = 0.1 // 10 Hz — enough to feel a shake, cheap on battery
@@ -65,6 +73,11 @@ private object DevToolsConsoleHost {
 
     fun toggle() = onMain {
         if (presented != null) dismiss() else present()
+    }
+
+    /** Presents the console if none is showing. No-op when one already is. */
+    fun open() = onMain {
+        if (presented == null) present()
     }
 
     private fun present() {

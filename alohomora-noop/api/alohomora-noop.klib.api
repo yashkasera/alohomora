@@ -287,6 +287,10 @@ final object io.github.yashkasera.alohomora.traffic/AlohomoraReplayKeys { // io.
 }
 
 final object io.github.yashkasera.alohomora/Alohomora { // io.github.yashkasera.alohomora/Alohomora|null[0]
+    final val isDevToolsServerRunning // io.github.yashkasera.alohomora/Alohomora.isDevToolsServerRunning|{}isDevToolsServerRunning[0]
+        final fun <get-isDevToolsServerRunning>(): kotlin/Boolean // io.github.yashkasera.alohomora/Alohomora.isDevToolsServerRunning.<get-isDevToolsServerRunning>|<get-isDevToolsServerRunning>(){}[0]
+    final val isInitialized // io.github.yashkasera.alohomora/Alohomora.isInitialized|{}isInitialized[0]
+        final fun <get-isInitialized>(): kotlin/Boolean // io.github.yashkasera.alohomora/Alohomora.isInitialized.<get-isInitialized>|<get-isInitialized>(){}[0]
     final val isReplaySupported // io.github.yashkasera.alohomora/Alohomora.isReplaySupported|{}isReplaySupported[0]
         final fun <get-isReplaySupported>(): kotlin/Boolean // io.github.yashkasera.alohomora/Alohomora.isReplaySupported.<get-isReplaySupported>|<get-isReplaySupported>(){}[0]
 
@@ -299,6 +303,7 @@ final object io.github.yashkasera.alohomora/Alohomora { // io.github.yashkasera.
     final fun getDebugConfig(kotlin/String): kotlin/String? // io.github.yashkasera.alohomora/Alohomora.getDebugConfig|getDebugConfig(kotlin.String){}[0]
     final fun getPlugins(): kotlin.collections/List<io.github.yashkasera.alohomora.plugin/CustomScreenPlugin> // io.github.yashkasera.alohomora/Alohomora.getPlugins|getPlugins(){}[0]
     final fun init() // io.github.yashkasera.alohomora/Alohomora.init|init(){}[0]
+    final fun openConsole() // io.github.yashkasera.alohomora/Alohomora.openConsole|openConsole(){}[0]
     final fun publishPluginData(kotlin/String) // io.github.yashkasera.alohomora/Alohomora.publishPluginData|publishPluginData(kotlin.String){}[0]
     final fun recordError(kotlin/String, kotlin/String? = ..., kotlin/String? = ...) // io.github.yashkasera.alohomora/Alohomora.recordError|recordError(kotlin.String;kotlin.String?;kotlin.String?){}[0]
     final fun recordError(kotlin/Throwable, kotlin/String? = ...) // io.github.yashkasera.alohomora/Alohomora.recordError|recordError(kotlin.Throwable;kotlin.String?){}[0]

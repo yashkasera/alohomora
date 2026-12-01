@@ -118,8 +118,25 @@ class DevToolsTcpServer {
     @Volatile
     private var serverJob: Job? = null
 
-    fun start(port: Int, onClient: (DevToolsSocket) -> Unit): Boolean {
-        if (serverSocket != null) return true
+    /**
+     * Binds [port] and accepts clients.
+     *
+     * [onBindResult] reports the *actual* bind outcome once it is known. The bind runs on the IO
+     * dispatcher (see below), so the `Boolean` return is optimistic and cannot distinguish a clean
+     * start from "port already in use"; the callback can. A caller that needs to reflect a failed
+     * bind in its own state must use it — [DevToolsRuntime] does, to keep `serverState` honest.
+     * Invoked exactly once per `start` call: `true` on a successful (or already-bound) listener,
+     * `false` when the bind throws.
+     */
+    fun start(
+        port: Int,
+        onBindResult: ((Boolean) -> Unit)? = null,
+        onClient: (DevToolsSocket) -> Unit,
+    ): Boolean {
+        if (serverSocket != null) {
+            onBindResult?.invoke(true)
+            return true
+        }
         // All heavy work — SelectorManager init, TCP bind, accept loop — runs on the IO
         // dispatcher. On iOS, accessing SelectorManager or calling runBlocking from the main
         // thread before the run loop starts aborts the process; launching on scope avoids this.
@@ -141,9 +158,11 @@ class DevToolsTcpServer {
                 } else {
                     println("Alohomora DevTools server failed to start on port $port: ${e.message}")
                 }
+                onBindResult?.invoke(false)
                 return@launch
             }
             serverSocket = server
+            onBindResult?.invoke(true)
             while (true) {
                 val socket = try {
                     server.accept()

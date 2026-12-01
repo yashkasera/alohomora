@@ -169,6 +169,14 @@ kotlin {
                     // skiko once into its dylib and is referenced (not force-loaded), so it is
                     // embedded per-configuration (debug/beta only, excluded from release).
                     isStatic = false
+                    // Keep the bundled SQLite (androidx sqlite-bundled, used by Room) private to
+                    // this dylib. Exported, its 270-odd sqlite3_* symbols are a library that host
+                    // components link against without knowing: ld binds each undefined symbol to
+                    // the first dylib that exports it, so a host plugin such as sqflite ended up
+                    // calling Alohomora's SQLite instead of the system one — and, in a release
+                    // build that strips the framework, calling null. Room reaches SQLite from
+                    // inside this dylib, which unexporting does not affect.
+                    linkerOpts("-unexported_symbol", "_sqlite3_*")
                     // Exported so core's declarations keep their unprefixed Swift names
                     // (AlohomoraURLProtocol, not Alohomora_coreAlohomoraURLProtocol).
                     export(project(":alohomora-core"))

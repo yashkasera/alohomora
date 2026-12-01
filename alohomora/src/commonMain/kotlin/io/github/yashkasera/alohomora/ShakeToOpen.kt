@@ -32,3 +32,14 @@ internal object ShakeToOpenState {
  * so unlike the crash handler there is no chaining contract to honour.
  */
 internal expect fun installShakeToOpen()
+
+/**
+ * Presents the console programmatically, ignoring the shake-enabled flag.
+ *
+ * Backs `Alohomora.openConsole()`. Exists because a Flutter (or any non-shake) host has no built-in
+ * way to surface the console: on an emulator or CI device a physical shake is impractical, so the
+ * host wires this to a debug button instead. Platform-specific for the same reason [installShakeToOpen]
+ * is — Android launches `DevToolsActivity` and needs the application `Context` the common path lacks,
+ * iOS presents the Compose sheet directly.
+ */
+internal expect fun openConsoleInternal()
