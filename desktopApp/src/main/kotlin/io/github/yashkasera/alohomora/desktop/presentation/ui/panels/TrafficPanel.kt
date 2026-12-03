@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,10 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import io.github.yashkasera.alohomora.common.BinaryBodyPreview
 import io.github.yashkasera.alohomora.common.TrafficEntry
 import io.github.yashkasera.alohomora.desktop.app.DesktopBuildConfig
@@ -64,6 +67,8 @@ import io.github.yashkasera.alohomora.replay.replayBlockedReason
 import io.github.yashkasera.alohomora.replay.toReplayRequest
 import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCodeBlock
+import io.github.yashkasera.alohomora.ui.components.AlohomoraDropdownMenu
+import io.github.yashkasera.alohomora.ui.components.AlohomoraDropdownMenuItem
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilterChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraHorizontalDivider
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
@@ -88,13 +93,20 @@ import io.github.yashkasera.alohomora.ui.icons.Download
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.icons.Repeat
 import io.github.yashkasera.alohomora.ui.icons.Route
+import io.github.yashkasera.alohomora.ui.icons.Save
+import io.github.yashkasera.alohomora.ui.icons.ScrollText
 import io.github.yashkasera.alohomora.ui.icons.Search
 import io.github.yashkasera.alohomora.ui.icons.Server
 import io.github.yashkasera.alohomora.ui.icons.Slack
+import io.github.yashkasera.alohomora.ui.icons.Terminal
 import io.github.yashkasera.alohomora.ui.icons.Trash
+import io.github.yashkasera.alohomora.ui.icons.Upload
 import io.github.yashkasera.alohomora.ui.icons.X
 import io.github.yashkasera.alohomora.ui.theme.dimens
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun TrafficPanel(
@@ -417,6 +429,8 @@ fun TrafficDetailsSideSheet(
     // click from being sent for real.
     var showSlackShareDialog by remember(traffic?.id) { mutableStateOf(false) }
     var showReplayDialog by remember(traffic?.id) { mutableStateOf(false) }
+    var showCopyMenu by remember(traffic?.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val slackShareError by devToolsViewModel.slackShareError.collectAsState()
     val buildInfo by devToolsViewModel.buildInfo.collectAsState()
     val replayState by devToolsViewModel.replayState.collectAsState()
@@ -477,15 +491,39 @@ fun TrafficDetailsSideSheet(
                             )
                         }
                     }
-                    AlohomoraIconButton(
-                        onClick = {
-                            clipboardManager.setText(AnnotatedString(traffic.curlCommand()))
-                            copyFeedback("Copied as cURL")
-                        },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Copy,
-                            contentDescription = "Copy as cURL",
+                    Box {
+                        AlohomoraIconButton(onClick = { showCopyMenu = true }) {
+                            Icon(
+                                imageVector = Icons.Copy,
+                                contentDescription = "Copy or save this request",
+                            )
+                        }
+                        TrafficCopyMenu(
+                            expanded = showCopyMenu,
+                            traffic = traffic,
+                            onCopy = { text, feedback ->
+                                clipboardManager.setText(AnnotatedString(text))
+                                copyFeedback(feedback)
+                            },
+                            onSaveAsFile = {
+                                val path = pickSavePath(
+                                    defaultName = "request_${traffic.id}.txt",
+                                    dialogTitle = "Save request as text",
+                                    extension = ".txt",
+                                )
+                                if (path != null) {
+                                    val text = traffic.generateTransactionText()
+                                    scope.launch {
+                                        val saved = withContext(Dispatchers.IO) {
+                                            runCatching { File(path).writeText(text) }
+                                        }
+                                        copyFeedback(
+                                            if (saved.isSuccess) "Saved ${File(path).name}" else "Couldn't save file",
+                                        )
+                                    }
+                                }
+                            },
+                            onDismiss = { showCopyMenu = false },
                         )
                     }
                     if (networkRulesViewModel != null) {
@@ -576,6 +614,68 @@ fun TrafficDetailsSideSheet(
     }
 }
 
+// Mirrors the mobile console's share sheet (cURL / text / file), plus the two bodies on their own.
+@Composable
+private fun TrafficCopyMenu(
+    expanded: Boolean,
+    traffic: TrafficEntry,
+    onCopy: (text: String, feedback: String) -> Unit,
+    onSaveAsFile: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlohomoraDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        TrafficCopyMenuItem("Copy as cURL", Icons.Terminal) {
+            onDismiss()
+            onCopy(traffic.curlCommand(), "Copied as cURL")
+        }
+        TrafficCopyMenuItem("Copy as text", Icons.ScrollText) {
+            onDismiss()
+            onCopy(traffic.generateTransactionText(), "Copied as text")
+        }
+        TrafficCopyMenuItem(
+            label = "Copy request body",
+            icon = Icons.Upload,
+            enabled = traffic.requestBodyBase64 == null && !traffic.requestBody.isNullOrBlank(),
+        ) {
+            onDismiss()
+            onCopy(traffic.requestBody.orEmpty(), "Copied request body")
+        }
+        TrafficCopyMenuItem(
+            label = "Copy response body",
+            icon = Icons.Download,
+            enabled = !traffic.responseBody.isNullOrBlank(),
+        ) {
+            onDismiss()
+            onCopy(traffic.responseBody.orEmpty(), "Copied response body")
+        }
+        TrafficCopyMenuItem("Save as .txt file", Icons.Save) {
+            onDismiss()
+            onSaveAsFile()
+        }
+    }
+}
+
+@Composable
+private fun TrafficCopyMenuItem(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    AlohomoraDropdownMenuItem(
+        text = { Text(label, style = MaterialTheme.typography.bodyMedium) },
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(MaterialTheme.dimens.icon.md),
+            )
+        },
+        enabled = enabled,
+        onClick = onClick,
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DesktopTrafficDetailsContent(
@@ -605,6 +705,8 @@ fun DesktopTrafficDetailsContent(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
             beyondViewportPageCount = 1,
+            // Tabs switch only from the tab row; a trackpad swipe while reading JSON flipped pages.
+            userScrollEnabled = false,
         ) { page ->
             when (page) {
                 0 -> DesktopOverviewTab(traffic = traffic)
@@ -664,18 +766,15 @@ private fun DesktopOverviewTab(traffic: TrafficEntry) {
 
 @Composable
 private fun DesktopRequestTab(traffic: TrafficEntry) {
-    // The whole tab scrolls as one column so a long headers block can never push the body
-    // out of reach. The code blocks are therefore non-scrollable (a nested same-direction
-    // scroll would fight this one) and the sections collapse to fold the giant blocks away.
+    // No outer scroll: the body is a JSON viewer that scrolls itself, and a same-direction parent
+    // scroll would give it unbounded height. Headers scroll inside a capped box instead.
     var headersExpanded by remember(traffic.id) { mutableStateOf(true) }
-    var bodyExpanded by remember(traffic.id) { mutableStateOf(true) }
 
     val headerCount = traffic.requestHeaders?.values?.sumOf { it.size } ?: 0
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(
                 horizontal = MaterialTheme.dimens.margin.xl,
                 vertical = MaterialTheme.dimens.margin.lg,
@@ -698,7 +797,7 @@ private fun DesktopRequestTab(traffic: TrafficEntry) {
             onToggle = { headersExpanded = !headersExpanded },
         ) {
             AlohomoraCodeBlock(
-                isScrollable = false,
+                modifier = Modifier.heightIn(max = REQUEST_HEADERS_MAX_HEIGHT),
                 content = traffic.requestHeaders
                     ?.flatMap { (key, values) -> values.map { "$key: $it" } }
                     ?.joinToString("\n")
@@ -707,24 +806,30 @@ private fun DesktopRequestTab(traffic: TrafficEntry) {
             )
         }
 
-        CollapsibleSection(
-            title = "Body",
-            expanded = bodyExpanded,
-            onToggle = { bodyExpanded = !bodyExpanded },
-        ) {
-            // A binary body has no text to show; requestBody holds only the placeholder.
-            val binary = traffic.requestBodyBase64
-            AlohomoraCodeBlock(
+        SectionLabel("Body")
+        // A binary body has no text to show; requestBody holds only the placeholder.
+        val binary = traffic.requestBodyBase64
+        val body = traffic.requestBody
+        when {
+            binary != null -> AlohomoraCodeBlock(
                 isScrollable = false,
-                content = if (binary != null) {
-                    BinaryBodyPreview.describe(binary, traffic.requestContentType)
-                } else {
-                    traffic.requestBody.orEmpty().ifBlank { "{}" }
-                },
+                content = BinaryBodyPreview.describe(binary, traffic.requestContentType),
             )
+
+            body.isNullOrBlank() -> Text(
+                text = "No request body",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            else -> Box(modifier = Modifier.weight(1f)) {
+                JsonTreeView(json = body, selectAcrossScroll = true)
+            }
         }
     }
 }
+
+private val REQUEST_HEADERS_MAX_HEIGHT = 220.dp
 
 /**
  * A section whose body folds away behind a chevron. Used in the request detail tab so a long
@@ -800,6 +905,7 @@ private fun DesktopResponseTab(traffic: TrafficEntry) {
         ) {
             JsonTreeView(
                 json = traffic.responseBody.orEmpty().ifBlank { "{}" },
+                selectAcrossScroll = true,
             )
         }
     }

@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.ui.components.jsonviewer
 
+private const val PREVIEW_CHILDREN = 3
+
 internal fun preview(
     node: JsonNode,
     tree: JsonTree,
@@ -8,38 +10,19 @@ internal fun preview(
     val children = tree.children[node.path] ?: return ""
     val isArray = node is JsonArrayNode
 
-    return children
-        .take(3) // preview first few properties
+    val shown = children
+        .take(PREVIEW_CHILDREN)
         .mapNotNull { path ->
-
-            when (val child = tree.nodes[path]) {
-
-                is JsonValueNode -> {
-                    if (isArray)
-                        if (child.value is String) {
-                            "\"${child.value}\""
-                        } else
-                            child.value.toString()
-                    else
-                        "${child.key}:\"${child.value}\""
-                }
-
-                is JsonObjectNode ->
-                    if (isArray)
-                        "{…}"
-                    else
-                        "${child.key}:{…}"
-
-                is JsonArrayNode ->
-                    if (isArray)
-                        "[…]"
-                    else
-                        "${child.key}:[…]"
-
-                else -> null
+            val child = tree.nodes[path] ?: return@mapNotNull null
+            val value = when (child) {
+                is JsonValueNode -> if (child.value is String) "\"${child.value}\"" else child.value.toString()
+                is JsonObjectNode -> "{…}"
+                is JsonArrayNode -> "[…]"
             }
+            if (isArray) value else "\"${child.key}\": $value"
         }
         .joinToString(", ")
-        .replace("\n", " ")
         .replace(Regex("\\s+"), " ")
+
+    return if (children.size > PREVIEW_CHILDREN) "$shown, …" else shown
 }

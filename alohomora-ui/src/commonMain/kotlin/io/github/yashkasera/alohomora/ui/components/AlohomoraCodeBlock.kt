@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,9 +96,15 @@ fun AlohomoraCodeBlock(
                 .padding(start = if (accentBorder) 20.dp else 0.dp)
         }
 
-        SelectionContainer {
+        val selectAll = rememberSelectAllState(displayContent)
+        val selectionColor = LocalTextSelectionColors.current.backgroundColor
+        SelectionContainer(modifier = Modifier.selectAllShortcut(selectAll) { displayContent }) {
             BasicText(
-                text = displayContent,
+                text = if (selectAll.isSelected) {
+                    AnnotatedString(displayContent, SpanStyle(background = selectionColor))
+                } else {
+                    AnnotatedString(displayContent)
+                },
                 style = MaterialTheme.typography.bodySmall.copy(
                     lineHeight = 18.sp,
                     color = MaterialTheme.colorScheme.onSurface,

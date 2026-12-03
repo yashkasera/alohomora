@@ -1,199 +1,162 @@
 package io.github.yashkasera.alohomora.ui.components.jsonviewer
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import io.github.yashkasera.alohomora.ui.icons.ChevronRight
+import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.theme.LocalAlohomoraColors
-import io.github.yashkasera.alohomora.ui.theme.alohomoraColors
+
+private val IndentStep = 20.dp
+private val GutterWidth = 20.dp
+private val RowStartPadding = 8.dp
 
 @Composable
-internal fun LazyItemScope.JsonRow(
+internal fun JsonRow(
     node: JsonNode,
     row: Row,
     index: Int,
     visibleState: VisibleTreeState,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val themeColors = LocalAlohomoraColors.current
     val keyColor = themeColors.accent
     val stringColor = themeColors.warning
     val numberColor = themeColors.success
-    val bracketColor = MaterialTheme.colorScheme.outline
+    val literalColor = themeColors.info
+    val punctuationColor = MaterialTheme.colorScheme.outline
+    val previewColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val guideColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    val highlightColor = themeColors.accent
 
     val comma = visibleState.hasSiblingAfter(index)
     val expanded = visibleState.isExpanded(node.path)
-    val indent by animateDpAsState((row.depth * 16).dp)
-    val isContainer = node is JsonObjectNode || node is JsonArrayNode
-    val isEmptyContainer = isContainer &&
-        visibleState.tree.children[node.path]?.isEmpty() == true
+    val isArray = node is JsonArrayNode
+    val isContainer = node is JsonObjectNode || isArray
+    val isEmptyContainer = isContainer && visibleState.tree.children[node.path]?.isEmpty() == true
     val isExpandable = isContainer && !isEmptyContainer
+    val query = visibleState.searchQuery
+    // Array items carry their index as `key`; real JSON prints them without one.
+    val key = node.key.takeUnless { node.path.endsWith("]") || row.kind == RowKind.CLOSE }
 
     val arrowRotation by animateFloatAsState(
         targetValue = if (expanded && isExpandable) 90f else 0f,
         label = "arrowRotation",
     )
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateItem()
-            .padding(start = indent, top = 2.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-
+    val text = buildAnnotatedString {
+        if (key != null) {
+            append(highlightText("\"$key\"", query, keyColor, highlightColor))
+            withStyle(SpanStyle(color = punctuationColor)) { append(": ") }
+        }
+        val open = if (isArray) "[" else "{"
+        val close = if (isArray) "]" else "}"
         when (row.kind) {
+            RowKind.OPEN -> when {
+                expanded -> withStyle(SpanStyle(color = punctuationColor)) { append(open) }
 
-            RowKind.OPEN -> {
-                val previewText = remember(node.path) {
-                    preview(node, visibleState.tree)
+                isEmptyContainer -> withStyle(SpanStyle(color = punctuationColor)) {
+                    append("$open$close")
+                    if (comma) append(",")
                 }
 
-                Text(
-                    text = "▶",
-                    modifier = Modifier
-                        .rotate(arrowRotation)
-                        .clickable(enabled = isExpandable) { visibleState.toggle(node.path) }
-                        .padding(end = 6.dp),
-                    color = if (isExpandable)
-                        MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outlineVariant,
-                )
-
-                node.key?.let { key ->
-
-                    Text(
-                        text = highlightText(
-                            text = key,
-                            query = visibleState.searchQuery,
-                            normal = keyColor,
-                            highlight = MaterialTheme.alohomoraColors.accent,
-                        ),
-                        color = keyColor,
-                    )
-
-                    Text(": ")
-                }
-
-                if (!expanded && previewText.isNotEmpty()) {
-                    Text(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(end = 8.dp),
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = bracketColor)) {
-                                append(if (node is JsonArrayNode) "[" else "{")
-                            }
-                            append(" ")
-                            append(previewText)
-                            append(" ")
-                            withStyle(SpanStyle(color = bracketColor)) {
-                                append(if (node is JsonArrayNode) "]" else "}")
-                            }
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.MiddleEllipsis,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-
-                } else if (!expanded && isEmptyContainer) {
-                    Text(
-                        text = if (node is JsonArrayNode) "[ ]" else "{ }",
-                        color = bracketColor,
-                    )
-                } else {
-                    Text(
-                        text = if (node is JsonArrayNode) "[" else "{",
-                        color = bracketColor,
-                    )
+                else -> {
+                    withStyle(SpanStyle(color = punctuationColor)) { append("$open ") }
+                    withStyle(SpanStyle(color = previewColor)) {
+                        append(preview(node, visibleState.tree))
+                    }
+                    withStyle(SpanStyle(color = punctuationColor)) {
+                        append(" $close")
+                        if (comma) append(",")
+                    }
                 }
             }
 
             RowKind.VALUE -> {
-                Spacer(Modifier.width(16.dp))
-                node.key?.let {
-                    Text(
-                        text = highlightText(
-                            text = it,
-                            query = visibleState.searchQuery,
-                            normal = keyColor,
-                            highlight = MaterialTheme.alohomoraColors.accent,
-                        ),
-                        color = keyColor,
-                    )
-
-                    Text(": ")
+                val value = (node as JsonValueNode).value
+                val (display, color) = when (value) {
+                    is String -> "\"$value\"" to stringColor
+                    is Number -> value.toString() to numberColor
+                    else -> value.toString() to literalColor
                 }
-
-                when (val value = (node as JsonValueNode).value) {
-                    is Number -> {
-                        Text(
-                            text = highlightText(
-                                text = value.toString(),
-                                query = visibleState.searchQuery,
-                                normal = numberColor,
-                                highlight = MaterialTheme.alohomoraColors.accent,
-                            ),
-                            color = numberColor,
-                        )
-                    }
-
-                    is String -> {
-                        Text(
-                            text = highlightText(
-                                text = "\"$value\"",
-                                query = visibleState.searchQuery,
-                                normal = stringColor,
-                                highlight = MaterialTheme.alohomoraColors.accent,
-                            ),
-                            color = stringColor,
-                        )
-                    }
-
-                    else -> {
-                        Text(
-                            text = highlightText(
-                                text = value.toString(),
-                                query = visibleState.searchQuery,
-                                normal = LocalContentColor.current,
-                                highlight = MaterialTheme.alohomoraColors.accent,
-                            ),
-                        )
-                    }
-                }
-
-                if (comma) {
-                    Text(",", color = bracketColor)
-                }
+                append(highlightText(display, query, color, highlightColor))
+                if (comma) withStyle(SpanStyle(color = punctuationColor)) { append(",") }
             }
 
-            RowKind.CLOSE -> {
-
-                Text(
-                    text = if (node is JsonArrayNode) "]" else "}",
-                    color = bracketColor,
-                )
-                if (comma) {
-                    Text(",", color = bracketColor)
-                }
+            RowKind.CLOSE -> withStyle(SpanStyle(color = punctuationColor)) {
+                append(close)
+                if (comma) append(",")
             }
         }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (selected) Modifier.background(LocalTextSelectionColors.current.backgroundColor) else Modifier)
+            .drawBehind {
+                // One guide per ancestor level, centred under that level's arrow.
+                val step = IndentStep.toPx()
+                val centre = RowStartPadding.toPx() + GutterWidth.toPx() / 2
+                for (level in 0 until row.depth) {
+                    val x = centre + level * step
+                    drawLine(guideColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                }
+            }
+            .padding(start = RowStartPadding + IndentStep * row.depth, end = 8.dp)
+            .padding(vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.width(GutterWidth), contentAlignment = Alignment.Center) {
+            if (row.kind == RowKind.OPEN && isExpandable) {
+                DisableSelection {
+                    Icon(
+                        imageVector = Icons.ChevronRight,
+                        contentDescription = if (expanded) "Collapse" else "Expand",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .clickable { visibleState.toggle(node.path) }
+                            .padding(2.dp)
+                            .size(12.dp)
+                            .rotate(arrowRotation),
+                    )
+                }
+            } else {
+                Spacer(Modifier.size(12.dp))
+            }
+        }
+
+        Text(
+            text = text,
+            maxLines = if (row.kind == RowKind.OPEN && !expanded) 1 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

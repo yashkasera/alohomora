@@ -86,4 +86,61 @@ class VisibleTreeStateTest {
         state.toggle(child)
         assertTrue(state.isExpanded(child))
     }
+
+    private val nested = """{"code":"OK","data":{"view":{"id":"x","tags":["a","b"]},"empty":{}}}"""
+
+    @Test
+    fun `expandAll opens every non-empty container in document order`() {
+        val state = VisibleTreeState(JsonTreeBuilder.build(Json.parseToJsonElement(nested)), expandAll = true)
+
+        assertEquals(
+            listOf(
+                "$" to RowKind.OPEN,
+                "$.code" to RowKind.VALUE,
+                "$.data" to RowKind.OPEN,
+                "$.data.view" to RowKind.OPEN,
+                "$.data.view.id" to RowKind.VALUE,
+                "$.data.view.tags" to RowKind.OPEN,
+                "$.data.view.tags[0]" to RowKind.VALUE,
+                "$.data.view.tags[1]" to RowKind.VALUE,
+                "$.data.view.tags" to RowKind.CLOSE,
+                "$.data.view" to RowKind.CLOSE,
+                "$.data.empty" to RowKind.OPEN,
+                "$.data" to RowKind.CLOSE,
+                "$" to RowKind.CLOSE,
+            ),
+            state.rows.map { it.path to it.kind },
+        )
+        assertFalse(state.isExpanded("$.data.empty"), "an empty container has nothing to expand")
+        assertTrue(state.isFullyExpanded)
+    }
+
+    @Test
+    fun `collapseAll returns to the root-only view and expandAll restores it`() {
+        val state = VisibleTreeState(JsonTreeBuilder.build(Json.parseToJsonElement(nested)), expandAll = true)
+        val fullRows = state.rows.toList()
+
+        state.collapseAll()
+        assertEquals(stateFrom(nested).rows.toList(), state.rows.toList())
+        assertFalse(state.isExpanded("$.data"))
+        assertFalse(state.isFullyExpanded)
+
+        state.expandAll()
+        assertEquals(fullRows, state.rows.toList())
+    }
+
+    @Test
+    fun `collapsing one node clears isFullyExpanded`() {
+        val state = VisibleTreeState(JsonTreeBuilder.build(Json.parseToJsonElement(nested)), expandAll = true)
+
+        state.toggle("$.data.view.tags")
+
+        assertFalse(state.isFullyExpanded)
+    }
+
+    @Test
+    fun `a root-only document has no nested containers to bulk toggle`() {
+        assertFalse(stateFrom("""{"a":1,"b":"x"}""").hasNestedContainers)
+        assertTrue(stateFrom(nested).hasNestedContainers)
+    }
 }

@@ -72,22 +72,25 @@ import androidx.compose.ui.window.rememberWindowState
 import io.github.yashkasera.alohomora.desktop.app.DesktopAppComposition
 import io.github.yashkasera.alohomora.desktop.app.DesktopBuildConfig
 import io.github.yashkasera.alohomora.desktop.app.DeviceWindowSession
-import io.github.yashkasera.alohomora.desktop.app.isLoopbackHost
 import io.github.yashkasera.alohomora.desktop.app.MacTitleBarHeight
 import io.github.yashkasera.alohomora.desktop.app.applyMacTitleBar
+import io.github.yashkasera.alohomora.desktop.app.isLoopbackHost
 import io.github.yashkasera.alohomora.desktop.app.isMacOs
+import io.github.yashkasera.alohomora.desktop.data.adb.HostPortAllocator
+import io.github.yashkasera.alohomora.desktop.data.adb.WirelessQr
 import io.github.yashkasera.alohomora.desktop.domain.model.DevToolsConnection
 import io.github.yashkasera.alohomora.desktop.domain.model.DevToolsTarget
 import io.github.yashkasera.alohomora.desktop.domain.model.DevicePlatform
-import io.github.yashkasera.alohomora.desktop.data.adb.HostPortAllocator
-import io.github.yashkasera.alohomora.desktop.data.adb.WirelessQr
 import io.github.yashkasera.alohomora.desktop.domain.model.DeviceState
 import io.github.yashkasera.alohomora.desktop.domain.model.WirelessDiscovery
 import io.github.yashkasera.alohomora.desktop.domain.model.WirelessEndpoint
 import io.github.yashkasera.alohomora.desktop.domain.service.UpdateInfo
 import io.github.yashkasera.alohomora.desktop.presentation.model.DeviceUi
+import io.github.yashkasera.alohomora.desktop.presentation.ui.components.OTP_LENGTH
+import io.github.yashkasera.alohomora.desktop.presentation.ui.components.OtpField
 import io.github.yashkasera.alohomora.desktop.presentation.ui.components.QrCode
 import io.github.yashkasera.alohomora.desktop.presentation.ui.components.UpdateBanner
+import io.github.yashkasera.alohomora.desktop.presentation.ui.theme.AlohomoraMotion
 import io.github.yashkasera.alohomora.desktop.presentation.viewmodel.DevicesViewModel
 import io.github.yashkasera.alohomora.ui.components.AlohomoraAlertDialog
 import io.github.yashkasera.alohomora.ui.components.AlohomoraButtonSize
@@ -110,7 +113,6 @@ import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.icons.Key
 import io.github.yashkasera.alohomora.ui.icons.Link
 import io.github.yashkasera.alohomora.ui.icons.RefreshCw
-import io.github.yashkasera.alohomora.desktop.presentation.ui.theme.AlohomoraMotion
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
 import io.github.yashkasera.alohomora.ui.theme.dimens
 import java.awt.Dimension
@@ -439,7 +441,7 @@ private fun LauncherContent(
                     LauncherState.AUTH_OTP -> AuthOtpContent(
                         otpInput = otpInput,
                         onOtpChange = {
-                            if (it.length <= 4 && it.all(Char::isDigit)) otpInput = it
+                            otpInput = it
                         },
                         onConfirm = {
                             pendingSession?.composition?.devToolsViewModel?.submitOtp(otpInput)
@@ -1050,19 +1052,17 @@ private fun AuthOtpContent(
                     color = MaterialTheme.colorScheme.secondary,
                 )
 
-                AlohomoraTextField(
+                OtpField(
                     value = otpInput,
                     onValueChange = onOtpChange,
-                    placeholder = "0000",
-                    singleLine = true,
-                    modifier = Modifier.width(160.dp),
+                    onSubmit = onConfirm,
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md)) {
                     AlohomoraFilledButton(
                         text = "Confirm",
                         onClick = onConfirm,
-                        enabled = otpInput.length == 4,
+                        enabled = otpInput.length == OTP_LENGTH,
                         uppercase = false,
                     )
                     AlohomoraOutlinedButton(

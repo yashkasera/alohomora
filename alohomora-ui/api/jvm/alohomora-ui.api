@@ -585,12 +585,12 @@ public final class io/github/yashkasera/alohomora/ui/components/jsoneditor/Token
 public final class io/github/yashkasera/alohomora/ui/components/jsonviewer/ComposableSingletons$JsonTreeViewKt {
 	public static final field INSTANCE Lio/github/yashkasera/alohomora/ui/components/jsonviewer/ComposableSingletons$JsonTreeViewKt;
 	public fun <init> ()V
-	public final fun getLambda$-1220761545$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$834420142$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-1574905197$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-301266678$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
 }
 
 public final class io/github/yashkasera/alohomora/ui/components/jsonviewer/JsonTreeViewKt {
-	public static final fun JsonTreeView (Ljava/lang/String;Landroidx/compose/foundation/lazy/LazyListState;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public static final fun JsonTreeView (Ljava/lang/String;Landroidx/compose/foundation/lazy/LazyListState;Lkotlin/jvm/functions/Function1;ZLandroidx/compose/runtime/Composer;II)V
 }
 
 public final class io/github/yashkasera/alohomora/ui/components/waterfall/TraceWaterfallKt {
@@ -662,6 +662,14 @@ public final class io/github/yashkasera/alohomora/ui/icons/ChevronDownKt {
 
 public final class io/github/yashkasera/alohomora/ui/icons/ChevronRightKt {
 	public static final fun getChevronRight (Lio/github/yashkasera/alohomora/ui/icons/Icons;)Landroidx/compose/ui/graphics/vector/ImageVector;
+}
+
+public final class io/github/yashkasera/alohomora/ui/icons/ChevronsDownUpKt {
+	public static final fun getChevronsDownUp (Lio/github/yashkasera/alohomora/ui/icons/Icons;)Landroidx/compose/ui/graphics/vector/ImageVector;
+}
+
+public final class io/github/yashkasera/alohomora/ui/icons/ChevronsUpDownKt {
+	public static final fun getChevronsUpDown (Lio/github/yashkasera/alohomora/ui/icons/Icons;)Landroidx/compose/ui/graphics/vector/ImageVector;
 }
 
 public final class io/github/yashkasera/alohomora/ui/icons/CircleAlertKt {
