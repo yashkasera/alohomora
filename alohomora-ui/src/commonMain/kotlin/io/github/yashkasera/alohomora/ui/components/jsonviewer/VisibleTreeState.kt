@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 
 internal class VisibleTreeState(
     internal val tree: JsonTree,
+    expandAll: Boolean = false,
 ) {
 
     internal val rows = mutableStateListOf<Row>()
@@ -16,10 +17,48 @@ internal class VisibleTreeState(
 
     internal var searchQuery by mutableStateOf("")
 
+    private val expandableCount = tree.children.values.count { it.isNotEmpty() }
+
+    internal val isFullyExpanded: Boolean
+        get() = expanded.size == expandableCount
+
+    // With only the root expandable, expand-all and collapse-all show the same rows.
+    internal val hasNestedContainers: Boolean = expandableCount > 1
+
     init {
+        if (expandAll) expandAll() else collapseAll()
+    }
 
+    // Builds the list off to the side and swaps it in once: inserting row by row into the
+    // snapshot list is quadratic, and a large response has tens of thousands of rows.
+    internal fun expandAll() {
+        val built = ArrayList<Row>()
+        val opened = HashSet<Path>()
+
+        fun visit(path: Path, depth: Int) {
+            val children = tree.children[path]
+            if (children == null) {
+                built += Row(path, depth, RowKind.VALUE)
+                return
+            }
+            built += Row(path, depth, RowKind.OPEN)
+            if (children.isEmpty()) return
+            opened += path
+            children.forEach { visit(it, depth + 1) }
+            built += Row(path, depth, RowKind.CLOSE)
+        }
+
+        visit(tree.root, 0)
+        expanded.clear()
+        expanded += opened
+        rows.clear()
+        rows += built
+    }
+
+    internal fun collapseAll() {
+        expanded.clear()
+        rows.clear()
         rows += Row(tree.root, 0, RowKind.OPEN)
-
         expand(tree.root)
     }
 
@@ -39,6 +78,7 @@ internal class VisibleTreeState(
 
         val depth = rows[index].depth
         val children = tree.children[path] ?: return
+        if (children.isEmpty()) return
 
         expanded += path
 

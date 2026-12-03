@@ -29,7 +29,7 @@ internal fun highlightText(
 
     return buildAnnotatedString {
 
-        append(text.substring(0, start))
+        withStyle(SpanStyle(color = normal)) { append(text.substring(0, start)) }
 
         withStyle(
             SpanStyle(
@@ -40,6 +40,6 @@ internal fun highlightText(
             append(text.substring(start, start + q.length))
         }
 
-        append(text.substring(start + q.length))
+        withStyle(SpanStyle(color = normal)) { append(text.substring(start + q.length)) }
     }
 }

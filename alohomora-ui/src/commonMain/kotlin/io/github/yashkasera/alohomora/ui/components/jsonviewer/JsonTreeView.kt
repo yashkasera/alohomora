@@ -3,6 +3,7 @@ package io.github.yashkasera.alohomora.ui.components.jsonviewer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -28,20 +31,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.dp
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCodeBlock
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButtonStyle
 import io.github.yashkasera.alohomora.ui.components.AlohomoraSearchTextField
+import io.github.yashkasera.alohomora.ui.components.rememberSelectAllState
+import io.github.yashkasera.alohomora.ui.components.selectAllShortcut
 import io.github.yashkasera.alohomora.ui.icons.ChevronDown
+import io.github.yashkasera.alohomora.ui.icons.ChevronsDownUp
+import io.github.yashkasera.alohomora.ui.icons.ChevronsUpDown
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.theme.dimens
 import kotlinx.coroutines.launch
@@ -53,6 +64,7 @@ fun JsonTreeView(
     json: String,
     listState: LazyListState = rememberLazyListState(),
     parentContent: (LazyListScope.() -> Unit)? = null,
+    selectAcrossScroll: Boolean = false,
 ) {
     // Keyed on `json`, and that key is load-bearing. Bare `remember` survives a change of argument in
     // the same composition slot, so reusing this viewer for a second payload — switching traffic
@@ -68,7 +80,7 @@ fun JsonTreeView(
         }
     }
     val tree = remember(element) { element?.let(JsonTreeBuilder::build) }
-    val visibleState = remember(tree) { tree?.let(::VisibleTreeState) }
+    val visibleState = remember(tree) { tree?.let { VisibleTreeState(it, expandAll = true) } }
 
     var query by remember(json) { mutableStateOf("") }
     var results by remember(json) { mutableStateOf<List<Path>>(emptyList()) }
@@ -76,12 +88,29 @@ fun JsonTreeView(
     val scope = rememberCoroutineScope()
     var index by remember(json) { mutableStateOf(0) }
 
+    val selectAll = rememberSelectAllState(json)
+    val fullText = remember(element, json) { element?.let(prettyJson::encodeToString) ?: json }
+
+    // A lazy list disposes rows as they scroll away, which drops them from a drag selection and
+    // stops Compose auto-scrolling the drag. Composing every row costs memory, so it is opt-in and capped.
+    val composeAllRows = selectAcrossScroll && parentContent == null &&
+        (visibleState?.rows?.size ?: Int.MAX_VALUE) <= COMPOSE_ALL_ROWS_LIMIT
+    val columnScroll = remember(json) { ScrollState(0) }
+    val rowTops = remember(json) { mutableMapOf<String, Int>() }
+
     fun navigateTo(path: Path) {
         visibleState?.expandParents(path) ?: return
         visibleState.expand(path)
         val row = visibleState.findRowIndex(path)
-        if (row >= 0) {
-            scope.launch { listState.animateScrollToItem(row) }
+        if (row < 0) return
+        val rowKey = visibleState.rows[row].let { it.path + it.kind }
+        scope.launch {
+            if (composeAllRows) {
+                withFrameNanos { }
+                rowTops[rowKey]?.let { columnScroll.animateScrollTo(it) }
+            } else {
+                listState.animateScrollToItem(row)
+            }
         }
     }
 
@@ -90,7 +119,7 @@ fun JsonTreeView(
         LocalContentColor provides MaterialTheme.colorScheme.onBackground,
         LocalTextSelectionColors provides TextSelectionColors(
             handleColor = MaterialTheme.colorScheme.primary,
-            backgroundColor = MaterialTheme.colorScheme.secondary,
+            backgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
         ),
     ) {
         Box {
@@ -143,35 +172,80 @@ fun JsonTreeView(
                                 }
                             }
                         }
+                        if (visibleState.hasNestedContainers) {
+                            val fullyExpanded = visibleState.isFullyExpanded
+                            AlohomoraIconButton(
+                                onClick = {
+                                    if (fullyExpanded) visibleState.collapseAll() else visibleState.expandAll()
+                                },
+                                modifier = Modifier.padding(end = MaterialTheme.dimens.margin.sm),
+                            ) {
+                                Icon(
+                                    imageVector = if (fullyExpanded) Icons.ChevronsDownUp else Icons.ChevronsUpDown,
+                                    contentDescription = if (fullyExpanded) "Collapse all" else "Expand all",
+                                    modifier = Modifier.size(MaterialTheme.dimens.icon.md),
+                                )
+                            }
+                        }
                     }
                 }
-                LazyColumn(
+                SelectionContainer(
                     modifier = Modifier
-                        .weight(1f),
-                    state = listState,
-                    contentPadding = PaddingValues(vertical = MaterialTheme.dimens.margin.md),
+                        .weight(1f)
+                        .selectAllShortcut(selectAll) { fullText },
                 ) {
-                    parentContent?.invoke(this)
-                    guardLet(element, tree, visibleState) { _, tree, visibleState ->
-                        itemsIndexed(
-                            visibleState.rows,
-                            key = { _, row -> row.path + row.kind },
-                        ) { index, row ->
-
-                            val node = tree.nodes[row.path]!!
-                            JsonRow(
-                                node = node,
-                                row = row,
-                                index = index,
-                                visibleState = visibleState,
-                            )
+                    if (composeAllRows && visibleState != null && tree != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(columnScroll)
+                                .padding(vertical = MaterialTheme.dimens.margin.md),
+                        ) {
+                            visibleState.rows.forEachIndexed { index, row ->
+                                val rowKey = row.path + row.kind
+                                key(rowKey) {
+                                    JsonRow(
+                                        node = tree.nodes[row.path]!!,
+                                        row = row,
+                                        index = index,
+                                        visibleState = visibleState,
+                                        selected = selectAll.isSelected,
+                                        modifier = Modifier.onPlaced {
+                                            rowTops[rowKey] = it.positionInParent().y.toInt()
+                                        },
+                                    )
+                                }
+                            }
                         }
-                    } ?: run {
-                        item {
-                            AlohomoraCodeBlock(
-                                content = json,
-                                isScrollable = false,
-                            )
+                    } else LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        state = listState,
+                        contentPadding = PaddingValues(vertical = MaterialTheme.dimens.margin.md),
+                    ) {
+                        parentContent?.invoke(this)
+                        guardLet(element, tree, visibleState) { _, tree, visibleState ->
+                            itemsIndexed(
+                                visibleState.rows,
+                                key = { _, row -> row.path + row.kind },
+                            ) { index, row ->
+
+                                val node = tree.nodes[row.path]!!
+                                JsonRow(
+                                    node = node,
+                                    row = row,
+                                    index = index,
+                                    visibleState = visibleState,
+                                    selected = selectAll.isSelected,
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+                        } ?: run {
+                            item {
+                                AlohomoraCodeBlock(
+                                    content = json,
+                                    isScrollable = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -246,3 +320,10 @@ internal fun <A, B, C, T> T.guardLetCompose(
     }
     return
 }
+
+private val prettyJson = Json {
+    prettyPrint = true
+    prettyPrintIndent = "  "
+}
+
+private const val COMPOSE_ALL_ROWS_LIMIT = 5_000
