@@ -136,8 +136,8 @@ class DevToolsTcpServer {
      * dispatcher (see below), so the `Boolean` return is optimistic and cannot distinguish a clean
      * start from "port already in use"; the callback can. A caller that needs to reflect a failed
      * bind in its own state must use it — [DevToolsRuntime] does, to keep `serverState` honest.
-     * Invoked exactly once per `start` call: `true` on a successful (or already-bound) listener,
-     * `false` when the bind throws.
+     * Invoked at most once per `start` call: `true` on a successful listener or when one is already
+     * starting or bound, `false` when the bind throws, and not at all when [stop] cancels the start.
      */
     fun start(
         port: Int,
