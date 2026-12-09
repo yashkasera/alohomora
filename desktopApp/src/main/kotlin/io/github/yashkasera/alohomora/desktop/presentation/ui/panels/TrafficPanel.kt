@@ -217,7 +217,7 @@ fun TrafficPanel(
                 }
             }
         }
-        FollowNewest(lazyListState, uiState.entries.size)
+        FollowNewest(lazyListState, newestKey = uiState.entries.firstOrNull()?.id)
     }
 
     if (showClearConfirmation) {

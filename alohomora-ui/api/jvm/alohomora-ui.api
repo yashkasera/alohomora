@@ -449,6 +449,7 @@ public final class io/github/yashkasera/alohomora/ui/components/NeedsAttentionPa
 
 public final class io/github/yashkasera/alohomora/ui/components/ScrollToTopKt {
 	public static final fun FollowNewest (Landroidx/compose/foundation/lazy/LazyListState;ILandroidx/compose/runtime/Composer;I)V
+	public static final fun FollowNewest (Landroidx/compose/foundation/lazy/LazyListState;Ljava/lang/Object;Landroidx/compose/runtime/Composer;I)V
 	public static final fun ScrollToBottomButton (Landroidx/compose/foundation/layout/BoxScope;Landroidx/compose/foundation/lazy/LazyListState;ILandroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ScrollToTopButton (Landroidx/compose/foundation/layout/BoxScope;Landroidx/compose/foundation/ScrollState;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ScrollToTopButton (Landroidx/compose/foundation/layout/BoxScope;Landroidx/compose/foundation/lazy/LazyListState;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V

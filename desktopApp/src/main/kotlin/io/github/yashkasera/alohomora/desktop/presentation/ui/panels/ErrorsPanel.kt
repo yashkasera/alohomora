@@ -156,7 +156,7 @@ fun ErrorsPanel(
                 }
             }
         }
-        FollowNewest(lazyListState, errors.size)
+        FollowNewest(lazyListState, newestKey = errors.firstOrNull()?.id)
 
         if (showClearConfirmation) {
             ClearCapturedDialog(

@@ -80,6 +80,22 @@ fun FollowNewest(listState: LazyListState, itemCount: Int) {
 }
 
 /**
+ * [FollowNewest] keyed on the newest item's identity instead of the count. Use this for a list
+ * held at a cap: once full, its size stops changing and the count-keyed form stops following.
+ * Null means the list is empty.
+ */
+@Composable
+fun FollowNewest(listState: LazyListState, newestKey: Any?) {
+    val following = rememberFollowState(
+        isAtTop = { listState.firstVisibleItemIndex == 0 },
+        isScrolling = { listState.isScrollInProgress },
+    )
+    LaunchedEffect(newestKey) {
+        if (following.value && newestKey != null) listState.animateScrollToItem(0)
+    }
+}
+
+/**
  * Whether the list should keep following the newest item.
  *
  * Recomputed only when a scroll *settles*, which is what makes it survive an insert: by the time

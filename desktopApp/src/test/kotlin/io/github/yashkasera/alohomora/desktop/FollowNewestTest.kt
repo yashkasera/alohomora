@@ -40,23 +40,31 @@ import kotlin.test.assertTrue
 class FollowNewestTest {
 
     /** Harness mirroring the real stores: newest-first, growing at the head. */
-    private class Harness {
+    private class Harness(private val cap: Int?) {
         var items by mutableStateOf((1..30).map { "item-$it" }.asReversed())
         lateinit var listState: LazyListState
         private var next = 30
 
         fun prepend() {
             next += 1
-            items = listOf("item-$next") + items
+            val grown = listOf("item-$next") + items
+            items = if (cap == null) grown else grown.take(cap)
         }
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.start(): Harness {
-        val harness = Harness()
+    private fun androidx.compose.ui.test.ComposeUiTest.start(
+        cap: Int? = null,
+        byKey: Boolean = false,
+    ): Harness {
+        val harness = Harness(cap)
         setContent {
             val state = rememberLazyListState()
             harness.listState = state
-            FollowNewest(state, harness.items.size)
+            if (byKey) {
+                FollowNewest(state, newestKey = harness.items.firstOrNull())
+            } else {
+                FollowNewest(state, harness.items.size)
+            }
             Box(Modifier.fillMaxSize()) {
                 LazyColumn(state = state, modifier = Modifier.testTag(LIST)) {
                     items(harness.items, key = { it }) { item ->
@@ -127,6 +135,22 @@ class FollowNewestTest {
             "returning to the top should resume following",
         )
     }
+
+    @Test
+    fun `a list held at its cap keeps following when keyed on the newest item`() =
+        runComposeUiTest {
+            // The real stores stop growing at their cap, so a size-keyed effect stops firing.
+            val harness = start(cap = 30, byKey = true)
+
+            repeat(3) {
+                harness.prepend()
+                waitForIdle()
+            }
+
+            assertEquals(30, harness.items.size)
+            assertEquals(0, harness.listState.firstVisibleItemIndex)
+            assertEquals(0, harness.listState.firstVisibleItemScrollOffset)
+        }
 
     private companion object {
         const val LIST = "list"
