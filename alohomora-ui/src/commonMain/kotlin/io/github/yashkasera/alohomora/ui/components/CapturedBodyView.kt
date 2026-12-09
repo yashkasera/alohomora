@@ -40,6 +40,7 @@ fun CapturedBodyView(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     selectAcrossScroll: Boolean = false,
+    onSearchFocused: () -> Unit = {},
 ) {
     Column(
         modifier = modifier,
@@ -56,7 +57,12 @@ fun CapturedBodyView(
         }
         when (state) {
             is CapturedBodyState.Json -> Box(modifier = Modifier.weight(1f)) {
-                JsonTreeView(json = state.text, listState = listState, selectAcrossScroll = selectAcrossScroll)
+                JsonTreeView(
+                    json = state.text,
+                    listState = listState,
+                    selectAcrossScroll = selectAcrossScroll,
+                    onSearchFocused = onSearchFocused,
+                )
             }
 
             is CapturedBodyState.Text -> AlohomoraCodeBlock(

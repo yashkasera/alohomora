@@ -63,6 +63,7 @@ import io.github.yashkasera.alohomora.ui.components.AlohomoraCodeBlock
 import io.github.yashkasera.alohomora.ui.components.AlohomoraHeaderList
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
 import io.github.yashkasera.alohomora.ui.components.CapturedBodyView
+import io.github.yashkasera.alohomora.ui.components.CollapsingHeaderLayout
 import io.github.yashkasera.alohomora.ui.components.toHeaderText
 import io.github.yashkasera.alohomora.ui.components.AlohomoraHorizontalDivider
 import io.github.yashkasera.alohomora.ui.components.AlohomoraOutlinedButton
@@ -391,10 +392,11 @@ private fun ResponseTab(
             }
             Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
         },
-    ) {
+    ) { expandBody ->
         CapturedBodyView(
             state = bodyState,
             listState = listState,
+            onSearchFocused = expandBody,
             modifier = Modifier.padding(bottom = MaterialTheme.dimens.margin.md + LocalBottomInset.current),
         )
     }
