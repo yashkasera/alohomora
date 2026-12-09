@@ -77,8 +77,11 @@ private const val HANDLED_KEY = "AlohomoraHandled"
  * `MAX_BODY_BYTES` and the Ktor plugin's `MAX_BODY_CHARS`. Only the stored copy is bounded: the full
  * request reaches the server (see [AlohomoraURLProtocol.startLoading]) and the full response reaches
  * the app.
+ *
+ * Not named `MAX_BODY_BYTES`: `:alohomora` declares an `Int` one in this package, and K/N 2.4.10's
+ * iOS test link resolved `MAX_BODY_BYTES + n` in its tests to this `Long`, emitting invalid bitcode.
  */
-private const val MAX_BODY_BYTES = 1_000_000L
+private const val MAX_CAPTURED_BODY_BYTES = 1_000_000L
 
 /**
  * NSURLProtocol interceptor that captures HTTP/HTTPS traffic and forwards trace data to the
@@ -161,9 +164,9 @@ class AlohomoraURLProtocol :
     private var traceId = ""
     private var replayOf: String? = null
 
-    // Only the first MAX_BODY_BYTES + 1 bytes are kept for capture. The whole response used to be
+    // Only the first MAX_CAPTURED_BODY_BYTES + 1 bytes are kept for capture. The whole response used to be
     // buffered and decoded to a String, so a large download was held twice over just for display.
-    private val responseCapture = CappedBodyCapture(MAX_BODY_BYTES.toInt())
+    private val responseCapture = CappedBodyCapture(MAX_CAPTURED_BODY_BYTES.toInt())
 
     // The run loop of the thread startLoading ran on, and the modes it was running in. Every
     // client callback has to be delivered there. Held as the NSRunLoop, not a bare CFRunLoopRef,
@@ -212,7 +215,7 @@ class AlohomoraURLProtocol :
             // buffering it would cost a full in-memory copy of the upload for a display placeholder.
             // The untouched stream is forwarded as-is. Only a declared length can decide this up
             // front; a chunked upload of unknown size is still drained in full.
-            declaredLength != null && declaredLength > MAX_BODY_BYTES -> {
+            declaredLength != null && declaredLength > MAX_CAPTURED_BODY_BYTES -> {
                 capturedRequestSize = declaredLength
                 capturedRequestBody = "Streamed body of $declaredLength bytes, not captured: over the capture limit."
                 capturedRequestBodyTruncated = true
@@ -325,8 +328,8 @@ class AlohomoraURLProtocol :
      * Records [data] as the captured request body, mirroring the OkHttp and Ktor paths.
      *
      * Decoded strictly as UTF-8; a body that is not text (protobuf, binary multipart parts) keeps
-     * its bytes as base64 when it is within [MAX_BODY_BYTES], so replay can send it back unchanged,
-     * and the placeholder alone when it is not. Text is capped at [MAX_BODY_BYTES]; the full body
+     * its bytes as base64 when it is within [MAX_CAPTURED_BODY_BYTES], so replay can send it back unchanged,
+     * and the placeholder alone when it is not. Text is capped at [MAX_CAPTURED_BODY_BYTES]; the full body
      * still reaches the server, only this copy is bounded.
      */
     private fun captureRequestBody(data: NSData?) {
@@ -335,7 +338,7 @@ class AlohomoraURLProtocol :
         val captured = runCatching {
             capturedRequestBody(
                 data = data,
-                maxBytes = MAX_BODY_BYTES.toInt(),
+                maxBytes = MAX_CAPTURED_BODY_BYTES.toInt(),
                 contentType = request.valueForHTTPHeaderField("Content-Type"),
             )
         }.getOrDefault(CapturedRequestBody(TrafficEntry.UNABLE_PARSE_MESSAGE))
