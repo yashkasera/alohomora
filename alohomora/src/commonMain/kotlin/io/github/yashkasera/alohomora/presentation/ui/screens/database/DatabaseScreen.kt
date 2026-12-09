@@ -45,6 +45,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yashkasera.alohomora.common.DatabaseInfo
 import io.github.yashkasera.alohomora.common.TableData
 import io.github.yashkasera.alohomora.common.TableSchema
+import io.github.yashkasera.alohomora.common.countLabel
+import io.github.yashkasera.alohomora.presentation.ui.components.KeyValueDetailsSheet
 import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCodeBlock
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilledButton
@@ -56,6 +58,7 @@ import io.github.yashkasera.alohomora.ui.components.AlohomoraTab
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTable
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTextField
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTopBar
+import io.github.yashkasera.alohomora.ui.components.CollapsingHeaderLayout
 import io.github.yashkasera.alohomora.ui.components.EmptyState
 import io.github.yashkasera.alohomora.ui.components.TableColumn
 import io.github.yashkasera.alohomora.ui.icons.ArrowLeft
@@ -102,43 +105,44 @@ internal fun DatabaseScreen(
             )
         },
     ) { paddingValues ->
-        Column(
+        // The picker and chips used to hold about 45% of the screen for good; now scrolling the
+        // table pushes them off first.
+        CollapsingHeaderLayout(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(horizontal = MaterialTheme.dimens.margin.xl),
+            header = {
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
+
+                // While typing SQL the picker and chips give their height to the editor: with the
+                // keyboard up they left the editor 0dp, so the query was typed blind.
+                if (!(queryEditing && state.currentTab == QUERY_TAB)) {
+                    DatabaseSelector(
+                        selectedDatabase = state.selectedDatabase,
+                        onClick = { viewModel.toggleDatabaseSelector(true) },
+                    )
+
+                    Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+
+                    TablesSection(
+                        tables = state.tables,
+                        selectedTable = state.selectedTable,
+                        onTableSelected = { viewModel.selectTable(it) },
+                    )
+                }
+
+                // Above the tabs rather than inside one: a failure to list databases or tables leaves
+                // every tab empty, and on its own the empty state reads as "this table has no rows".
+                state.error?.let { message ->
+                    Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+                    ErrorMessage(
+                        message = message,
+                        modifier = Modifier.testTag(AlohomoraTestTags.Database.LOAD_ERROR),
+                    )
+                }
+            },
         ) {
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
-
-            // While typing SQL the picker and chips give their height to the editor: with the
-            // keyboard up they left the editor 0dp, so the query was typed blind.
-            if (!(queryEditing && state.currentTab == QUERY_TAB)) {
-                DatabaseSelector(
-                    selectedDatabase = state.selectedDatabase,
-                    onClick = { viewModel.toggleDatabaseSelector(true) },
-                )
-
-                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-
-                TablesSection(
-                    tables = state.tables,
-                    selectedTable = state.selectedTable,
-                    onTableSelected = { viewModel.selectTable(it) },
-                )
-
-                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-            }
-
-            // Above the tabs rather than inside one: a failure to list databases or tables leaves
-            // every tab empty, and on its own the empty state reads as "this table has no rows".
-            state.error?.let { message ->
-                ErrorMessage(
-                    message = message,
-                    modifier = Modifier.testTag(AlohomoraTestTags.Database.LOAD_ERROR),
-                )
-                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-            }
-
             TabsWithContent(
                 currentTab = state.currentTab,
                 onTabSelected = { viewModel.selectTab(it) },
@@ -358,7 +362,7 @@ private fun BrowseTabContent(tableData: TableData?) {
         ) {
             EmptyState(
                 icon = Icons.Database,
-                title = "No data",
+                title = "No Data",
                 subtitle = "Select a table to browse its rows.",
             )
         }
@@ -470,7 +474,7 @@ private fun QueryTabContent(
                     ) {
                         EmptyState(
                             icon = Icons.Play,
-                            title = "No results yet",
+                            title = "No Results Yet",
                             subtitle = "Write a query above and run it.",
                         )
                     }
@@ -519,7 +523,12 @@ private fun QueryStatusChip(status: QueryStatus) {
             tint = accent,
         )
         Text(
-            text = "${status.executionTimeMs}ms",
+            // A failed query was never timed, and a 100-row read really is sub-millisecond.
+            text = when {
+                !status.success -> "Failed"
+                status.executionTimeMs < 1 -> "${countLabel(status.rowsAffected, "row")} · <1 ms"
+                else -> "${countLabel(status.rowsAffected, "row")} · ${status.executionTimeMs} ms"
+            },
             style = MaterialTheme.typography.labelSmall,
             color = accent,
         )
@@ -638,7 +647,7 @@ private fun SchemaTabContent(tableSchema: TableSchema?) {
         ) {
             EmptyState(
                 icon = Icons.Layers,
-                title = "No schema available",
+                title = "No Schema Available",
                 subtitle = "Select a table to inspect its columns.",
             )
         }
@@ -650,12 +659,22 @@ private fun DataTableViewer(
     tableData: TableData,
     modifier: Modifier = Modifier,
 ) {
+    var openRow by remember(tableData) { mutableStateOf<Int?>(null) }
     val columns = tableData.columns.map { TableColumn(it.name, it.type) }
     AlohomoraTable(
         columns = columns,
         rows = tableData.rows,
         modifier = modifier,
+        onRowClick = { openRow = it },
     )
+    openRow?.let { index ->
+        val row = tableData.rows.getOrNull(index) ?: return@let
+        KeyValueDetailsSheet(
+            title = "Row ${index + 1}",
+            entries = tableData.columns.map { it.name to (row[it.name] ?: "NULL") },
+            onDismiss = { openRow = null },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

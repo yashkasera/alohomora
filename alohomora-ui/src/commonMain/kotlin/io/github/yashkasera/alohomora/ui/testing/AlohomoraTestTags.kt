@@ -36,6 +36,7 @@ object AlohomoraTestTags {
         const val SCROLL_TO_TOP = "alohomora_scroll_to_top"
         const val CONFIRM_ACCEPT = "alohomora_confirm_accept"
         const val CONFIRM_DISMISS = "alohomora_confirm_dismiss"
+        const val DETAILS_SHEET = "alohomora_details_sheet"
     }
 
     object Overview {

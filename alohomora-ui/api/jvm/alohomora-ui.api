@@ -170,7 +170,8 @@ public final class io/github/yashkasera/alohomora/ui/components/AlohomoraTabDefa
 }
 
 public final class io/github/yashkasera/alohomora/ui/components/AlohomoraTableKt {
-	public static final fun AlohomoraTable (Ljava/util/List;Ljava/util/List;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final synthetic fun AlohomoraTable (Ljava/util/List;Ljava/util/List;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+	public static final fun AlohomoraTable (Ljava/util/List;Ljava/util/List;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class io/github/yashkasera/alohomora/ui/components/AlohomoraTabsKt {
@@ -895,6 +896,7 @@ public final class io/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$C
 	public static final field CLEAR_ALL Ljava/lang/String;
 	public static final field CONFIRM_ACCEPT Ljava/lang/String;
 	public static final field CONFIRM_DISMISS Ljava/lang/String;
+	public static final field DETAILS_SHEET Ljava/lang/String;
 	public static final field EMPTY_STATE Ljava/lang/String;
 	public static final field EMPTY_STATE_TITLE Ljava/lang/String;
 	public static final field INSTANCE Lio/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$Chrome;
