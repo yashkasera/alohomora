@@ -8,6 +8,11 @@ import java.io.FileWriter
 
 internal actual class ShareManager(private val context: Context) {
     actual fun shareText(text: String) {
+        // EXTRA_TEXT rides a Binder transaction capped near 1 MB; a large body goes as a file.
+        if (text.length > MAX_EXTRA_TEXT_CHARS) {
+            shareFile(text, "alohomora-share.txt")
+            return
+        }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
@@ -35,3 +40,5 @@ internal actual class ShareManager(private val context: Context) {
         context.startActivity(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
+
+private const val MAX_EXTRA_TEXT_CHARS = 200_000
