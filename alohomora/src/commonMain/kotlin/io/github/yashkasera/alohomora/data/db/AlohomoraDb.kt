@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.data.db
 
+import io.github.yashkasera.alohomora.data.datasource.local.DeepLinkDao
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkVisit
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -20,7 +22,8 @@ import io.github.yashkasera.alohomora.data.datasource.local.SpanDao
 import io.github.yashkasera.alohomora.data.datasource.local.TrafficDao
 
 @Database(
-    entities = [Event::class, TrafficEntry::class, Error::class, Screen::class, Span::class],
+    entities = [Event::class, TrafficEntry::class, Error::class, Screen::class, Span::class, DeepLinkVisit::class],
+    // 9: added the DeepLinkVisit table for the deep link tester's history.
     // 8: Error gained `isFatal`, set only by the crash handler. Wipes captured data once.
     // 7: TrafficEntry and Event gained an index on `time`, which every list query orders by.
     //    Wipes captured data once, like every bump.
@@ -29,7 +32,7 @@ import io.github.yashkasera.alohomora.data.datasource.local.TrafficDao
     // 5: TrafficEntry gained `mockedBy` column for network mocking support.
     // 4: added the Span table for distributed trace capture.
     // 3: Error.id gained `autoGenerate`, which changes its column to AUTOINCREMENT.
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 @ConstructedBy(AlohomoraDbConstructor::class)
@@ -40,6 +43,7 @@ internal abstract class AlohomoraDb : RoomDatabase() {
     abstract fun trafficDao(): TrafficDao
     abstract fun eventDao(): EventDao
     abstract fun spanDao(): SpanDao
+    abstract fun deepLinkDao(): DeepLinkDao
 }
 
 @Suppress("KotlinNoActualForExpect")

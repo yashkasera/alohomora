@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.device
 
+import io.github.yashkasera.alohomora.deeplink.DeepLinkStore
 import io.github.yashkasera.alohomora.AlohomoraImpl
 import io.github.yashkasera.alohomora.data.datasource.local.ScreenDao
 import io.github.yashkasera.alohomora.devtools.FeatureFlagStore
@@ -69,7 +70,9 @@ class ConsoleTestRule : TestRule {
             koin.get<SpanRepository>().clearAll()
             // No repository wraps ScreenDao, so this one goes through the DAO directly.
             koin.get<ScreenDao>().clearAll()
+            koin.get<DeepLinkStore>().remove(null)
         }
         koin.get<FeatureFlagStore>().clear()
+        koin.get<DeepLinkStore>().setCatalog(emptyList())
     }
 }

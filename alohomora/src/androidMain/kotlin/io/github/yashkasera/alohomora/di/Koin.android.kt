@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.di
 
+import io.github.yashkasera.alohomora.deeplink.DeepLinkOpener
+import io.github.yashkasera.alohomora.deeplink.AndroidDeepLinkOpener
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
@@ -44,6 +46,7 @@ internal actual val platformModule = module {
     single<DevToolsCacheInspector> { RepositoryCacheInspector(get()) }
     single<DevToolsAppDatabaseProvider> { AndroidAppDatabaseProvider(androidContext()) }
     single { DevToolsTcpServer() }
+    single<DeepLinkOpener> { AndroidDeepLinkOpener(androidContext()) }
     single<DevToolsTrustStore> { AndroidTrustStore(androidContext()) }
     single<DebugConfigStore> { AndroidDebugConfigStore(androidContext()) }
     single { ShareManager(androidContext()) }

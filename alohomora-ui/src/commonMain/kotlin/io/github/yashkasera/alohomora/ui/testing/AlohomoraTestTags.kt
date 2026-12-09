@@ -179,6 +179,16 @@ object AlohomoraTestTags {
         fun tab(title: String) = "alohomora_database_tab_$title"
     }
 
+    object DeepLinks {
+        const val LIST = "alohomora_deep_links_list"
+        const val INPUT = "alohomora_deep_links_input"
+        const val OPEN = "alohomora_deep_links_open"
+        const val CLEAR = "alohomora_deep_links_clear"
+
+        fun visit(url: String) = "alohomora_deep_links_visit_$url"
+        fun saved(id: String) = "alohomora_deep_links_saved_$id"
+    }
+
     object FeatureFlags {
         const val LIST = "alohomora_feature_flags_list"
         const val SOURCES = "alohomora_feature_flags_sources"

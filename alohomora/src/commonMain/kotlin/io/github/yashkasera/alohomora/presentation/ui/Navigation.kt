@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.presentation.ui
 
+import io.github.yashkasera.alohomora.presentation.ui.screens.deeplinks.DeepLinksScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -100,6 +101,10 @@ internal fun AlohomoraNavHost(
 
         composable<Routes.FeatureFlags> {
             FeatureFlagsScreen(onBackClick = navController::navigateUp)
+        }
+
+        composable<Routes.DeepLinks> {
+            DeepLinksScreen(onBackClick = navController::navigateUp)
         }
 
         composable<Routes.Config> {

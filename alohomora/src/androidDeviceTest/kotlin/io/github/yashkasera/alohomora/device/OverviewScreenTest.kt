@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.device
 
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -96,7 +98,7 @@ class OverviewScreenTest {
         console.seedTraffic(traffic(id = "boom", status = 500, path = "/v1/checkout"))
 
         compose.launchConsole(Routes.Overview)
-        compose.awaitTag(Overview.NEEDS_ATTENTION)
+        awaitNeedsAttention()
 
         compose.onNodeWithTag(Overview.NEEDS_ATTENTION).assertIsDisplayed()
     }
@@ -106,8 +108,18 @@ class OverviewScreenTest {
         console.seedErrors(error(reason = "java.lang.IllegalStateException: boom"))
 
         compose.launchConsole(Routes.Overview)
-        compose.awaitTag(Overview.NEEDS_ATTENTION)
+        awaitNeedsAttention()
 
         compose.onNodeWithTag(Overview.NEEDS_ATTENTION).assertIsDisplayed()
+    }
+
+    // In landscape the header and status card fill the viewport, so the grid has not composed the
+    // card yet; scroll to it once the counts load instead of waiting for it to appear on its own.
+    private fun awaitNeedsAttention() {
+        compose.waitUntil(AWAIT_TIMEOUT_MILLIS) {
+            runCatching {
+                compose.onNodeWithTag(Overview.GRID).performScrollToNode(hasTestTag(Overview.NEEDS_ATTENTION))
+            }.isSuccess
+        }
     }
 }
