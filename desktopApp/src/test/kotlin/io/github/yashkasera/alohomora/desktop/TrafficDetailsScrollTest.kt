@@ -5,10 +5,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -43,10 +45,16 @@ class TrafficDetailsScrollTest {
         waitForIdle()
     }
 
+    // The overview page shows the URL too; the pager lays it out left of the request tab.
+    private fun ComposeUiTest.requestUrl(): SemanticsNodeInteraction {
+        val nodes = onAllNodesWithText(url).fetchSemanticsNodes()
+        return onAllNodesWithText(url)[nodes.indices.maxBy { nodes[it].boundsInRoot.left }]
+    }
+
     @Test
     fun `the wheel over the body scrolls the headers away before the body`() = runComposeUiTest {
         openRequestTab()
-        onNodeWithText(url).assertIsDisplayed()
+        requestUrl().assertIsDisplayed()
 
         onRoot().performMouseInput {
             moveTo(Offset(center.x, height * 0.9f))
@@ -54,7 +62,7 @@ class TrafficDetailsScrollTest {
         }
         waitForIdle()
 
-        onNodeWithText(url).assertIsNotDisplayed()
+        requestUrl().assertIsNotDisplayed()
         onNodeWithText("\"items\"", substring = true).assertIsDisplayed()
     }
 
@@ -67,7 +75,7 @@ class TrafficDetailsScrollTest {
         onNodeWithText("\"items\"", substring = true).performClick()
         waitForIdle()
 
-        onNodeWithText(url).assertIsDisplayed()
+        requestUrl().assertIsDisplayed()
     }
 
     @Test
@@ -83,6 +91,6 @@ class TrafficDetailsScrollTest {
         onAllNodes(hasSetTextAction())[onScreen].performClick()
         waitForIdle()
 
-        onNodeWithText(url).assertIsNotDisplayed()
+        requestUrl().assertIsNotDisplayed()
     }
 }
