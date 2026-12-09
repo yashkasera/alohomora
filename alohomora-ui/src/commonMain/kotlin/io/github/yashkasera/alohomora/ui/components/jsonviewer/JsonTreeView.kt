@@ -109,6 +109,7 @@ fun JsonTreeView(
 
     fun navigateTo(path: Path) {
         visibleState?.expandParents(path) ?: return
+        visibleState.currentMatch = path
         visibleState.expand(path)
         val row = visibleState.findRowIndex(path)
         if (row < 0) return
@@ -131,6 +132,8 @@ fun JsonTreeView(
             backgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
         ),
     ) {
+        // While the match arrows are up, the last rows can scroll out from under them.
+        val listBottom = if (query.isNotBlank()) MaterialTheme.dimens.margin.fab else MaterialTheme.dimens.margin.md
         Box {
             Column(
                 modifier = Modifier.fillMaxSize()
@@ -156,6 +159,7 @@ fun JsonTreeView(
                                 visibleState.searchQuery = it
                                 results = tree.searchIndex.search(it.lowercase())
                                 index = 0
+                                visibleState.currentMatch = null
                                 if (results.isNotEmpty()) navigateTo(results.first())
                             },
                         )
@@ -209,7 +213,7 @@ fun JsonTreeView(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(columnScroll)
-                                .padding(vertical = MaterialTheme.dimens.margin.md),
+                                .padding(top = MaterialTheme.dimens.margin.md, bottom = listBottom),
                         ) {
                             visibleState.rows.forEachIndexed { index, row ->
                                 val rowKey = row.path + row.kind
@@ -230,7 +234,7 @@ fun JsonTreeView(
                     } else LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         state = listState,
-                        contentPadding = PaddingValues(vertical = MaterialTheme.dimens.margin.md),
+                        contentPadding = PaddingValues(top = MaterialTheme.dimens.margin.md, bottom = listBottom),
                     ) {
                         parentContent?.invoke(this)
                         guardLet(element, tree, visibleState) { _, tree, visibleState ->
@@ -290,7 +294,7 @@ fun JsonTreeView(
                     ) {
                         Icon(
                             imageVector = Icons.ChevronDown,
-                            contentDescription = null,
+                            contentDescription = "Previous match",
                             modifier = Modifier
                                 .rotate(180f)
                                 .size(MaterialTheme.dimens.icon.md),
@@ -308,7 +312,7 @@ fun JsonTreeView(
                     ) {
                         Icon(
                             imageVector = Icons.ChevronDown,
-                            contentDescription = null,
+                            contentDescription = "Next match",
                             modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                         )
                     }

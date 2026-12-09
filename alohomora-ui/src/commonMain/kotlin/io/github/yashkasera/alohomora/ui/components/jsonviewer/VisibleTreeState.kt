@@ -16,6 +16,7 @@ internal class VisibleTreeState(
     private val expanded = mutableStateSetOf<Path>()
 
     internal var searchQuery by mutableStateOf("")
+    internal var currentMatch by mutableStateOf<Path?>(null)
 
     private val expandableCount = tree.children.values.count { it.isNotEmpty() }
 

@@ -58,6 +58,7 @@ import io.github.yashkasera.alohomora.common.responseBodyState
 import io.github.yashkasera.alohomora.common.statusLabel
 import io.github.yashkasera.alohomora.common.DateUtils
 import io.github.yashkasera.alohomora.common.TrafficEntry
+import io.github.yashkasera.alohomora.presentation.ui.components.CopyIconButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCodeBlock
 import io.github.yashkasera.alohomora.ui.components.AlohomoraHeaderList
@@ -74,7 +75,6 @@ import io.github.yashkasera.alohomora.ui.icons.Clock
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.icons.Link
 import io.github.yashkasera.alohomora.ui.icons.AlertTriangle
-import io.github.yashkasera.alohomora.ui.icons.Copy
 import io.github.yashkasera.alohomora.ui.icons.Search
 import io.github.yashkasera.alohomora.ui.icons.Server
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
@@ -250,14 +250,20 @@ private fun RequestTab(
                 }
             }
             Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-            Text(
+            Row(
                 modifier = Modifier.fillMaxWidth()
                     .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(MaterialTheme.dimens.margin.sm),
-                text = trace.url.orEmpty(),
-                style = MaterialTheme.typography.labelLarge,
-            )
+                    .padding(start = MaterialTheme.dimens.margin.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    modifier = Modifier.weight(1f).padding(vertical = MaterialTheme.dimens.margin.sm),
+                    text = trace.url.orEmpty(),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                trace.url?.let { url -> CopyIconButton(description = "Copy URL") { onCopy(url) } }
+            }
 
             Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
 
@@ -277,6 +283,9 @@ private fun RequestTab(
                 ) {
                     AlohomoraHeaderList(headers = headers, onCopyHeader = onCopy)
                 }
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
+            } ?: run {
+                NoHeaders(title = "REQUEST HEADERS")
                 Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
             }
 
@@ -384,7 +393,7 @@ private fun ResponseTab(
                         Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
                     }
                 }
-            }
+            } ?: NoHeaders(title = "RESPONSE HEADERS")
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -401,6 +410,22 @@ private fun ResponseTab(
             listState = listState,
             onSearchFocused = expandBody,
             modifier = Modifier.padding(bottom = MaterialTheme.dimens.margin.md + LocalBottomInset.current),
+        )
+    }
+}
+
+// Said out loud so an absent section is not mistaken for a capture that dropped them.
+@Composable
+private fun NoHeaders(title: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.dimens.margin.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionHeader(modifier = Modifier.weight(1f), title = title)
+        Text(
+            text = "None",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -434,17 +459,6 @@ private fun HeadersSectionHeader(
             modifier = Modifier
                 .size(MaterialTheme.dimens.icon.lg)
                 .rotate(chevronRotation),
-        )
-    }
-}
-
-@Composable
-private fun CopyIconButton(description: String, onClick: () -> Unit) {
-    AlohomoraIconButton(onClick = onClick) {
-        Icon(
-            imageVector = Icons.Copy,
-            contentDescription = description,
-            modifier = Modifier.size(MaterialTheme.dimens.icon.md),
         )
     }
 }

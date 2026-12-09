@@ -62,6 +62,7 @@ internal fun JsonRow(
     val isEmptyContainer = isContainer && visibleState.tree.children[node.path]?.isEmpty() == true
     val isExpandable = isContainer && !isEmptyContainer
     val query = visibleState.searchQuery
+    val current = row.kind != RowKind.CLOSE && visibleState.currentMatch == node.path
     // Array items carry their index as `key`; real JSON prints them without one.
     val key = node.key.takeUnless { node.path.endsWith("]") || row.kind == RowKind.CLOSE }
 
@@ -72,7 +73,7 @@ internal fun JsonRow(
 
     val text = buildAnnotatedString {
         if (key != null) {
-            append(highlightText("\"$key\"", query, keyColor, highlightColor))
+            append(highlightText("\"$key\"", query, keyColor, highlightColor, current))
             withStyle(SpanStyle(color = punctuationColor)) { append(": ") }
         }
         val open = if (isArray) "[" else "{"
@@ -105,7 +106,7 @@ internal fun JsonRow(
                     is Number -> value.toString() to numberColor
                     else -> value.toString() to literalColor
                 }
-                append(highlightText(display, query, color, highlightColor))
+                append(highlightText(display, query, color, highlightColor, current))
                 if (comma) withStyle(SpanStyle(color = punctuationColor)) { append(",") }
             }
 
