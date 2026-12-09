@@ -82,10 +82,10 @@ internal interface TrafficWriteSink {
 
 private class DaoWriteSink(private val dao: TrafficDao) : TrafficWriteSink {
     override suspend fun insertIfAbsent(entry: TrafficEntry) {
-        dao.insertIfAbsent(entry)
+        dao.insertIfAbsent(entry.fittedToRowBudget())
     }
 
     override suspend fun upsert(entry: TrafficEntry) {
-        dao.insert(entry)
+        dao.insert(entry.fittedToRowBudget())
     }
 }

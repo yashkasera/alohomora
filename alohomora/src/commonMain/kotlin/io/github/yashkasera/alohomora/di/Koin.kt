@@ -70,7 +70,7 @@ internal val appModule = module {
     single<SpanRepository> { SpanRepositoryImpl(get()) }
 
     single { FeatureFlagStore() }
-    single { DevToolsRuntime(get(), get(), get(), get(), get(), get(), get()) }
+    single { DevToolsRuntime(inject(), inject(), get(), get(), get(), get(), get()) }
 
 
     factory { GetErrorDetailsUseCase(get()) }
