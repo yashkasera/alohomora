@@ -1,5 +1,8 @@
 package io.github.yashkasera.alohomora.desktop.app
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import io.github.yashkasera.alohomora.desktop.data.devtools.DeepLinkCatalogSync
 import io.github.yashkasera.alohomora.desktop.data.adb.AdbRepositoryImpl
 import io.github.yashkasera.alohomora.desktop.data.config.ConfigStoreFacade
 import io.github.yashkasera.alohomora.desktop.data.devtools.DevToolsRemoteDataSource
@@ -78,6 +81,7 @@ class DesktopAppComposition(
     val networkRulesViewModel: NetworkRulesViewModel
     val journeyViewModel: JourneyViewModel
     val deepLinkCatalogViewModel: io.github.yashkasera.alohomora.desktop.presentation.viewmodel.DeepLinkCatalogViewModel
+    private val deepLinkCatalogSync: DeepLinkCatalogSync
     val configRepoViewModel: io.github.yashkasera.alohomora.desktop.presentation.viewmodel.ConfigRepoViewModel
 
     /** The config repo is one global clone, so this is app-scoped and shared across windows. */
@@ -246,6 +250,11 @@ class DesktopAppComposition(
         )
         deepLinkCatalogViewModel =
             io.github.yashkasera.alohomora.desktop.presentation.viewmodel.DeepLinkCatalogViewModel(configStore)
+        deepLinkCatalogSync = DeepLinkCatalogSync(
+            repository = devToolsRepository,
+            configStore = configStore,
+            catalogEdits = deepLinkCatalogViewModel.uiState.map { it.defs }.distinctUntilChanged(),
+        )
         configRepoViewModel =
             io.github.yashkasera.alohomora.desktop.presentation.viewmodel.ConfigRepoViewModel(
                 manager = configRepoManager,
@@ -275,6 +284,7 @@ class DesktopAppComposition(
         networkRulesViewModel.close()
         journeyViewModel.close()
         deepLinkCatalogViewModel.close()
+        deepLinkCatalogSync.close()
         configRepoViewModel.close()
         if (ownsConfigRepoManager) configRepoManager.shutdown()
         devToolsRepository.close()

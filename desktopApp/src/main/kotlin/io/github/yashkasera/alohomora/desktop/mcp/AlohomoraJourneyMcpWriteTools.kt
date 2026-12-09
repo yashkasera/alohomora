@@ -1,5 +1,9 @@
 package io.github.yashkasera.alohomora.desktop.mcp
 
+import io.github.yashkasera.alohomora.desktop.domain.repository.DevToolsRepository
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkOrigin
+import io.github.yashkasera.alohomora.desktop.domain.model.DevicePlatform
+import io.github.yashkasera.alohomora.desktop.domain.model.DeepLinkRoute
 import io.github.yashkasera.alohomora.common.deeplink.DeepLinkDef
 import io.github.yashkasera.alohomora.common.deeplink.buildUri
 import io.github.yashkasera.alohomora.common.journey.JourneyDefinition
@@ -94,6 +98,8 @@ fun registerAlohomoraJourneyWriteTools(
             deviceId = handle.deviceId,
             id = id,
             args = stringMap(request.arguments?.get("args")),
+            repository = handle.devToolsRepository,
+            platform = handle.platform,
         ).toResult()
     }
 }
@@ -150,20 +156,48 @@ internal object AlohomoraJourneyMcpWriteData {
         deviceId: String,
         id: String,
         args: Map<String, String>,
+        repository: DevToolsRepository? = null,
+        platform: String? = null,
     ): WriteResult {
         val def = findDeepLink(configStore, id)
             ?: return WriteResult.Error("No deep link with id '$id'.")
         val built = def.buildUri(args)
         val url = built.url
             ?: return WriteResult.Error("Invalid arguments: ${built.errors.joinToString("; ")}")
+        val route = DeepLinkRoute.of(
+            DevicePlatform.entries.firstOrNull { it.name == platform },
+            repository?.deepLinkSupported?.value == true,
+        )
+        // Same paths as the desktop's Open button, so the link lands in the app's shared history.
+        when (route) {
+            DeepLinkRoute.UNAVAILABLE ->
+                return WriteResult.Error("Open the app with Alohomora connected to fire links on iOS.")
+            DeepLinkRoute.DEVICE -> {
+                repository?.openDeepLinkOnDevice(url, open = true, origin = DeepLinkOrigin.AGENT)
+                return WriteResult.Ok(
+                    buildJsonObject {
+                        put("fired", true)
+                        put("url", url)
+                        put("via", "device")
+                    },
+                )
+            }
+            DeepLinkRoute.ADB, DeepLinkRoute.ADB_THEN_RECORD -> Unit
+        }
         val result = withContext(Dispatchers.IO) {
             adbRunner.run(listOf("-s", deviceId) + DeviceShell.viewIntentArgs(url))
         }
+        val error = DeviceShell.viewIntentError(result.exitCode, result.stdout, result.stderr)
+        if (route == DeepLinkRoute.ADB_THEN_RECORD) {
+            repository?.openDeepLinkOnDevice(url, open = false, origin = DeepLinkOrigin.AGENT, error = error)
+        }
         return WriteResult.Ok(
             buildJsonObject {
-                put("fired", true)
+                put("fired", error == null)
                 put("url", url)
+                put("via", "adb")
                 put("exitCode", result.exitCode)
+                error?.let { put("error", it) }
             },
         )
     }

@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.desktop.data.adb
 
+import io.github.yashkasera.alohomora.desktop.domain.model.CommandResult
+
 /**
  * Quoting for values that end up in the *device's* shell.
  *
@@ -19,4 +21,16 @@ internal object DeviceShell {
     /** `adb` args that open [url] through a VIEW intent, with the url quoted for the device shell. */
     fun viewIntentArgs(url: String): List<String> =
         listOf("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", quote(url))
+
+    // Older `am` builds print the error and still exit 0, so the output decides, not the exit code.
+    fun viewIntentError(exitCode: Int, stdout: String, stderr: String): String? {
+        val output = stdout + "\n" + stderr
+        if ("unable to resolve Intent" in output) return "No app handles this link"
+        output.lineSequence().firstOrNull { it.startsWith("Error") }?.let { return it }
+        if (exitCode == 0) return null
+        return output.trim().ifBlank { "adb exited with $exitCode" }
+    }
+
+    fun viewIntentError(result: CommandResult): String? =
+        viewIntentError(result.exitCode, result.stdout, result.stderr)
 }

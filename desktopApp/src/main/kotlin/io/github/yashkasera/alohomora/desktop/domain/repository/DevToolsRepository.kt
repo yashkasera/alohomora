@@ -1,5 +1,8 @@
 package io.github.yashkasera.alohomora.desktop.domain.repository
 
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkDef
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkOrigin
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkVisit
 import io.github.yashkasera.alohomora.common.Error
 import io.github.yashkasera.alohomora.common.Event
 import io.github.yashkasera.alohomora.common.FeatureFlag
@@ -41,6 +44,10 @@ interface DevToolsRepository {
     val databaseSnapshot: StateFlow<DatabaseSnapshot>
     val cacheState: StateFlow<CacheState>
     val featureFlags: StateFlow<List<FeatureFlag>>
+
+    /** False until the device reports it; the History tab then falls back to the desktop's file. */
+    val deepLinkSupported: StateFlow<Boolean>
+    val deepLinkHistory: StateFlow<List<DeepLinkVisit>>
     val pluginData: StateFlow<List<PluginDataSnapshot>>
     val buildInfo: StateFlow<BuildInfo?>
     val gitHistory: StateFlow<List<GitHistoryCommit>>
@@ -119,6 +126,18 @@ interface DevToolsRepository {
 
     /** Clears the [deviceError] banner the user has acknowledged. */
     fun dismissDeviceError()
+
+    /** With [open] false the device only records a link the desktop already fired over adb. */
+    fun openDeepLinkOnDevice(
+        url: String,
+        open: Boolean,
+        origin: String = DeepLinkOrigin.DESKTOP,
+        error: String? = null,
+    )
+
+    /** Removes [url] from the device's history, or all of it when null. */
+    fun removeDeepLink(url: String?)
+    fun setDeepLinkCatalog(catalog: List<DeepLinkDef>)
 
     fun setThrottleProfile(profile: ThrottleProfile)
     fun setMockRules(rules: List<MockRule>)

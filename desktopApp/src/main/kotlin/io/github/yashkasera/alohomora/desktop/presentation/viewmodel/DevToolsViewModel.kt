@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.presentation.viewmodel
 
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkVisit
 import io.github.yashkasera.alohomora.common.Error
 import io.github.yashkasera.alohomora.common.Event
 import io.github.yashkasera.alohomora.common.TrafficEntry
@@ -63,6 +64,13 @@ class DevToolsViewModel(
     val deviceError: StateFlow<String?> = repository.deviceError
 
     fun dismissDeviceError() = repository.dismissDeviceError()
+
+    val deepLinkSupported: StateFlow<Boolean> = repository.deepLinkSupported
+    val deepLinkHistory: StateFlow<List<DeepLinkVisit>> = repository.deepLinkHistory
+
+    fun openDeepLinkOnDevice(url: String, open: Boolean, error: String? = null) =
+        repository.openDeepLinkOnDevice(url, open, error = error)
+    fun removeDeepLink(url: String?) = repository.removeDeepLink(url)
 
     fun connect(host: String, port: Int) = connectUseCase(host, port)
 
