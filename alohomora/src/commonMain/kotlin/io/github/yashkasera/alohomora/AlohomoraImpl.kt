@@ -247,10 +247,12 @@ internal object AlohomoraImpl {
     }
 
     fun recordError(throwable: Throwable, place: String?) {
-        val error = ErrorCapture.toError(throwable, place)
+        // Stringifying the stack trace is the expensive part, so only the timestamp is taken on the
+        // caller's thread; hosts call this from log helpers, often on main.
+        val time = Clock.System.now().toEpochMilliseconds()
         scope.launch {
             try {
-                persistError(error)
+                persistError(ErrorCapture.toError(throwable, place, time))
             } catch (e: Exception) {
                 Logger.d { "[Alohomora] Failed to record error: ${e.message}" }
             }

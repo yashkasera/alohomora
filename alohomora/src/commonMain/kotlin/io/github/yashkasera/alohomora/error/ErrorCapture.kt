@@ -50,12 +50,19 @@ internal object ErrorCapture {
         handlingFatal = false
     }
 
-    fun toError(throwable: Throwable, place: String?): Error = Error(
-        place = place ?: throwable.topFrame(),
-        reason = throwable.describe(),
-        stackTrace = throwable.stackTraceToString(),
-        time = Clock.System.now().toEpochMilliseconds(),
-    )
+    fun toError(
+        throwable: Throwable,
+        place: String?,
+        time: Long = Clock.System.now().toEpochMilliseconds(),
+    ): Error {
+        val stackTrace = throwable.stackTraceToString()
+        return Error(
+            place = place ?: stackTrace.topFrame(),
+            reason = throwable.describe(),
+            stackTrace = stackTrace,
+            time = time,
+        )
+    }
 
     /**
      * `SimpleName: message`, which is what both error screens parse back out via
@@ -71,8 +78,7 @@ internal object ErrorCapture {
     }
 
     /** First `at …` frame, as a human-readable location. Null when the trace has no frames. */
-    private fun Throwable.topFrame(): String? = stackTraceToString()
-        .lineSequence()
+    private fun String.topFrame(): String? = lineSequence()
         .map { it.trim() }
         .firstOrNull { it.startsWith("at ") }
         ?.removePrefix("at ")
