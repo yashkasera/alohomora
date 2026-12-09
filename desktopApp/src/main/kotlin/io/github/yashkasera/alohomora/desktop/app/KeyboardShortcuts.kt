@@ -12,7 +12,13 @@ val isMacOs: Boolean by lazy {
     System.getProperty("os.name").orEmpty().contains("Mac", ignoreCase = true)
 }
 
-fun displayModifier(): String = if (isMacOs) "Cmd" else "Ctrl"
+// One spelling for every surface: "⇧⌘S" on macOS, "Ctrl+Shift+S" elsewhere.
+fun shortcutLabel(key: String, shift: Boolean = false): String =
+    if (isMacOs) {
+        (if (shift) "⇧" else "") + "⌘" + key
+    } else {
+        "Ctrl+" + (if (shift) "Shift+" else "") + key
+    }
 
 fun KeyEvent.isShortcutModifier(): Boolean =
     if (isMacOs) isMetaPressed else isCtrlPressed

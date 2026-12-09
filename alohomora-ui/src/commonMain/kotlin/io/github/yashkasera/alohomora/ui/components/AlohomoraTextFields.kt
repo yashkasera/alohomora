@@ -163,7 +163,7 @@ fun AlohomoraTextField(
                             Text(
                                 text = placeholder,
                                 style = textStyle,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.outline,
                             )
                         }
                         innerTextField()
