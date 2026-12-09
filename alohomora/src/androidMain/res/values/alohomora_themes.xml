@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- The console's own theme. Without one it inherited the host app's, and a host theme with an
+       action bar put a toolbar above the console. -->
+  <style name="Theme.Alohomora.Console" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
