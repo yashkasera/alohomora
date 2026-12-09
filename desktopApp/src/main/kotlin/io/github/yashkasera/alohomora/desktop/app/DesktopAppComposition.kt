@@ -258,7 +258,11 @@ class DesktopAppComposition(
         configRepoViewModel =
             io.github.yashkasera.alohomora.desktop.presentation.viewmodel.ConfigRepoViewModel(
                 manager = configRepoManager,
-                onChanged = { journeyViewModel.refresh() },
+                onChanged = {
+                    journeyViewModel.refresh()
+                    deepLinkCatalogViewModel.refresh()
+                    deepLinkCatalogSync.onTeamCatalogChanged()
+                },
             )
     }
 

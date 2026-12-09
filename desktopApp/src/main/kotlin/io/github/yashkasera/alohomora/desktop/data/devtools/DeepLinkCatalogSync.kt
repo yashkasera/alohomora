@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -22,10 +23,11 @@ internal class DeepLinkCatalogSync(
     catalogEdits: Flow<Any?>,
 ) {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val teamPulls = MutableStateFlow(0)
 
     init {
         scope.launch {
-            combine(repository.deepLinkSupported, catalogEdits) { supported, _ -> supported }
+            combine(repository.deepLinkSupported, catalogEdits, teamPulls) { supported, _, _ -> supported }
                 .collectLatest { supported ->
                     if (supported) repository.setDeepLinkCatalog(loadCatalog())
                 }
@@ -37,6 +39,11 @@ internal class DeepLinkCatalogSync(
             configStore.list(ConfigKind.DeepLinks, ConfigScope.LOCAL) +
                 configStore.list(ConfigKind.DeepLinks, ConfigScope.TEAM)
             ).map { it.value }.distinctBy { it.id }
+
+    /** A team-repo pull changes TEAM defs without touching the editor's state. */
+    fun onTeamCatalogChanged() {
+        teamPulls.value++
+    }
 
     fun close() = scope.cancel()
 }
