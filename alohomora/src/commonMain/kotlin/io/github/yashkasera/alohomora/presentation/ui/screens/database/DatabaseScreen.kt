@@ -53,6 +53,7 @@ import io.github.yashkasera.alohomora.ui.components.AlohomoraFilledButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilterChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraHorizontalDivider
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
+import io.github.yashkasera.alohomora.ui.components.AlohomoraLoadingIndicator
 import io.github.yashkasera.alohomora.ui.components.AlohomoraPrimaryTabRow
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTab
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTable
@@ -156,6 +157,8 @@ internal fun DatabaseScreen(
                 queryError = state.queryError,
                 tableData = state.tableData,
                 tableSchema = state.tableSchema,
+                isLoadingTableData = state.isLoadingTableData,
+                isLoadingSchema = state.isLoadingSchema,
             )
         }
 
@@ -280,6 +283,8 @@ private fun TabsWithContent(
     queryError: String?,
     tableData: TableData?,
     tableSchema: TableSchema?,
+    isLoadingTableData: Boolean,
+    isLoadingSchema: Boolean,
 ) {
     val tabs = listOf("BROWSE", "QUERY", "SCHEMA")
     val pagerState = rememberPagerState(initialPage = currentTab, pageCount = { tabs.size })
@@ -328,7 +333,7 @@ private fun TabsWithContent(
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             when (page) {
-                0 -> BrowseTabContent(tableData = tableData)
+                0 -> BrowseTabContent(tableData = tableData, isLoading = isLoadingTableData)
                 1 -> QueryTabContent(
                     queryText = queryText,
                     onQueryTextChanged = onQueryTextChanged,
@@ -340,15 +345,17 @@ private fun TabsWithContent(
                     queryError = queryError,
                 )
 
-                2 -> SchemaTabContent(tableSchema = tableSchema)
+                2 -> SchemaTabContent(tableSchema = tableSchema, isLoading = isLoadingSchema)
             }
         }
     }
 }
 
 @Composable
-private fun BrowseTabContent(tableData: TableData?) {
-    if (tableData != null) {
+private fun BrowseTabContent(tableData: TableData?, isLoading: Boolean) {
+    if (tableData == null && isLoading) {
+        TabLoading(AlohomoraTestTags.Database.BROWSE)
+    } else if (tableData != null) {
         DataTableViewer(
             tableData = tableData,
             modifier = Modifier.testTag(AlohomoraTestTags.Database.BROWSE),
@@ -536,8 +543,10 @@ private fun QueryStatusChip(status: QueryStatus) {
 }
 
 @Composable
-private fun SchemaTabContent(tableSchema: TableSchema?) {
-    if (tableSchema != null) {
+private fun SchemaTabContent(tableSchema: TableSchema?, isLoading: Boolean) {
+    if (tableSchema == null && isLoading) {
+        TabLoading(AlohomoraTestTags.Database.SCHEMA)
+    } else if (tableSchema != null) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -651,6 +660,18 @@ private fun SchemaTabContent(tableSchema: TableSchema?) {
                 subtitle = "Select a table to inspect its columns.",
             )
         }
+    }
+}
+
+@Composable
+private fun TabLoading(testTag: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag(testTag),
+        contentAlignment = Alignment.Center,
+    ) {
+        AlohomoraLoadingIndicator()
     }
 }
 

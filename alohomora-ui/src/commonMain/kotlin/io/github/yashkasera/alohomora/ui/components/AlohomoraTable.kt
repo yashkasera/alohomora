@@ -123,26 +123,16 @@ fun AlohomoraTable(
             Modifier.fillMaxWidth()
         }
 
-        val fadeColor = MaterialTheme.colorScheme.surface
+        // Without it a column that ends exactly at the edge read as the last one. Header and rows
+        // fade into their own backgrounds; one colour for both left a dark band on the header.
+        val showFade = !fitsViewport && horizontalScrollState.canScrollForward
         val fadeWidth = MaterialTheme.dimens.margin.xxl
-        Column(
-            // Without it a column that ends exactly at the edge read as the last one.
-            Modifier.drawWithContent {
-                drawContent()
-                if (!fitsViewport && horizontalScrollState.canScrollForward) {
-                    val start = size.width - fadeWidth.toPx()
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            listOf(Color.Transparent, fadeColor),
-                            startX = start,
-                            endX = size.width,
-                        ),
-                        topLeft = Offset(start, 0f),
-                    )
-                }
-            },
-        ) {
-            Box(scrollModifier) {
+        Column {
+            Box(
+                Modifier
+                    .edgeFade(showFade, MaterialTheme.colorScheme.surfaceVariant, fadeWidth)
+                    .then(scrollModifier),
+            ) {
                 TableRow(
                     cells = columns.map { column ->
                         CellContent.Header(name = column.name, type = column.type)
@@ -155,6 +145,7 @@ fun AlohomoraTable(
             Box(
                 modifier = Modifier
                     .weight(1f, fill = false)
+                    .edgeFade(showFade, MaterialTheme.colorScheme.surface, fadeWidth)
                     .verticalScroll(verticalScrollState)
                     .then(scrollModifier),
             ) {
@@ -438,6 +429,18 @@ private fun calculateColumnWidths(
 private const val MIN_COLUMN_WIDTH = 56f
 private const val MAX_DATA_WIDTH = 296f
 private const val MAX_COLUMN_WIDTH = 320f
+
+private fun Modifier.edgeFade(show: Boolean, color: Color, width: Dp): Modifier =
+    drawWithContent {
+        drawContent()
+        if (show) {
+            val start = size.width - width.toPx()
+            drawRect(
+                brush = Brush.horizontalGradient(listOf(Color.Transparent, color), startX = start, endX = size.width),
+                topLeft = Offset(start, 0f),
+            )
+        }
+    }
 
 data class TableColumn(
     val name: String,

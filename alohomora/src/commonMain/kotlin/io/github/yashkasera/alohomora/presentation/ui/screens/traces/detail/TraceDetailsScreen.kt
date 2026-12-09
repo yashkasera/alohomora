@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yashkasera.alohomora.common.DateUtils
@@ -387,7 +388,10 @@ private fun SheetRow(label: String, value: String, onCopy: (() -> Unit)? = null)
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(start = MaterialTheme.dimens.margin.md),
+            textAlign = TextAlign.End,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = MaterialTheme.dimens.margin.md),
         )
         onCopy?.let { CopyIconButton(description = "Copy $label", onClick = it) }
     }
