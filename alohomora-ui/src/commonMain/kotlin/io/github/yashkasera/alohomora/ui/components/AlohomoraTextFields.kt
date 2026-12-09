@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -195,6 +196,7 @@ fun AlohomoraSearchTextField(
     onClear: (() -> Unit)? = null,
     enabled: Boolean = true,
 ) {
+    val keyboard = LocalSoftwareKeyboardController.current
     AlohomoraTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -228,7 +230,11 @@ fun AlohomoraSearchTextField(
             }
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
+        // Every search filters as you type, so the search key only has to put the keyboard away.
+        keyboardActions = KeyboardActions(onSearch = {
+            onSearch?.invoke()
+            keyboard?.hide()
+        }),
     )
 }
 

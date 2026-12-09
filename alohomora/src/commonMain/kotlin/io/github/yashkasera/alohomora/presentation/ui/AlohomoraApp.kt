@@ -1,9 +1,12 @@
 package io.github.yashkasera.alohomora.presentation.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import io.github.yashkasera.alohomora.AlohomoraImpl
 import io.github.yashkasera.alohomora.presentation.navigation.DestinationRequest
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
@@ -34,7 +37,9 @@ internal fun AlohomoraApp(
         ) {
             AppTheme {
                 onThemeChanged(LocalThemeIsDark.current.value)
-                AlohomoraNavHost(destination = destination, onClose = onClose)
+                Box(Modifier.consumeWindowInsets(hostConsumedInsets()).dismissKeyboardOnTapOutside()) {
+                    AlohomoraNavHost(destination = destination, onClose = onClose)
+                }
             }
         }
     }

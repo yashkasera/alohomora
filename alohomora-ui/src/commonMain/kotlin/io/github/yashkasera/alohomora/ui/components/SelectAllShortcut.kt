@@ -20,8 +20,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 
 @Stable
@@ -36,16 +38,19 @@ internal fun rememberSelectAllState(key: Any?): SelectAllState = remember(key) {
 // SelectionContainer does not answer Cmd/Ctrl+A here, and inside a lazy list it could only reach the
 // rows on screen. This owns select-all instead: a click focuses the area, the shortcut marks
 // everything selected, and Cmd/Ctrl+C copies `fullText()`.
+// Only a mouse takes focus. A touch that took it from the search field above left Android unable
+// to reopen the keyboard on the next tap there; a touch only hides the keyboard.
 @Composable
 internal fun Modifier.selectAllShortcut(state: SelectAllState, fullText: () -> String): Modifier {
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     return this
-        .pointerInput(state) {
+        .pointerInput(state, keyboard) {
             awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 state.isSelected = false
-                state.focus.requestFocus()
+                if (down.type == PointerType.Touch) keyboard?.hide() else state.focus.requestFocus()
             }
         }
         .onPreviewKeyEvent { event ->

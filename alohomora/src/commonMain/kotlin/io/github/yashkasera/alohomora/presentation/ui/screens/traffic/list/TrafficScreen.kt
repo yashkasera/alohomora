@@ -4,7 +4,8 @@ import io.github.yashkasera.alohomora.common.countLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -390,10 +391,12 @@ private fun MethodFilterBar(
     onFailedClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Wraps instead of scrolling: in a LazyRow DELETE sat off-screen with nothing hinting at it.
-    FlowRow(
+    // Scrolls rather than wrapping to a second line, which the list needs more. On a phone the last
+    // chip is cut at the screen edge, and that cut is what shows the row scrolls.
+    Row(
         modifier = modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = MaterialTheme.dimens.margin.xl),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
     ) {
