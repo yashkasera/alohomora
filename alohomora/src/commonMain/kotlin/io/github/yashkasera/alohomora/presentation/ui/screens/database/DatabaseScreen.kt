@@ -29,10 +29,15 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,12 +73,15 @@ import io.github.yashkasera.alohomora.ui.theme.dimens
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
+private const val QUERY_TAB = 1
+
 @Composable
 internal fun DatabaseScreen(
     onBackClick: () -> Unit,
     viewModel: DatabaseViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var queryEditing by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -102,20 +110,24 @@ internal fun DatabaseScreen(
         ) {
             Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
 
-            DatabaseSelector(
-                selectedDatabase = state.selectedDatabase,
-                onClick = { viewModel.toggleDatabaseSelector(true) },
-            )
+            // While typing SQL the picker and chips give their height to the editor: with the
+            // keyboard up they left the editor 0dp, so the query was typed blind.
+            if (!(queryEditing && state.currentTab == QUERY_TAB)) {
+                DatabaseSelector(
+                    selectedDatabase = state.selectedDatabase,
+                    onClick = { viewModel.toggleDatabaseSelector(true) },
+                )
 
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
 
-            TablesSection(
-                tables = state.tables,
-                selectedTable = state.selectedTable,
-                onTableSelected = { viewModel.selectTable(it) },
-            )
+                TablesSection(
+                    tables = state.tables,
+                    selectedTable = state.selectedTable,
+                    onTableSelected = { viewModel.selectTable(it) },
+                )
 
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+            }
 
             // Above the tabs rather than inside one: a failure to list databases or tables leaves
             // every tab empty, and on its own the empty state reads as "this table has no rows".
@@ -133,6 +145,8 @@ internal fun DatabaseScreen(
                 queryText = state.queryText,
                 onQueryTextChanged = { viewModel.updateQueryText(it) },
                 onRunQuery = { viewModel.executeQuery() },
+                queryEditing = queryEditing,
+                onQueryEditingChange = { queryEditing = it },
                 queryResults = state.queryResults,
                 queryStatus = state.queryStatus,
                 queryError = state.queryError,
@@ -255,6 +269,8 @@ private fun TabsWithContent(
     queryText: String,
     onQueryTextChanged: (String) -> Unit,
     onRunQuery: () -> Unit,
+    queryEditing: Boolean,
+    onQueryEditingChange: (Boolean) -> Unit,
     queryResults: TableData?,
     queryStatus: QueryStatus?,
     queryError: String?,
@@ -313,6 +329,8 @@ private fun TabsWithContent(
                     queryText = queryText,
                     onQueryTextChanged = onQueryTextChanged,
                     onRunQuery = onRunQuery,
+                    queryEditing = queryEditing,
+                    onQueryEditingChange = onQueryEditingChange,
                     queryResults = queryResults,
                     queryStatus = queryStatus,
                     queryError = queryError,
@@ -352,16 +370,19 @@ private fun QueryTabContent(
     queryText: String,
     onQueryTextChanged: (String) -> Unit,
     onRunQuery: () -> Unit,
+    queryEditing: Boolean,
+    onQueryEditingChange: (Boolean) -> Unit,
     queryResults: TableData?,
     queryStatus: QueryStatus?,
     queryError: String?,
 ) {
+    val focusManager = LocalFocusManager.current
     Column(modifier = Modifier.fillMaxSize()) {
         // Query editor
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.35f)
+                .weight(if (queryEditing) 1f else 0.35f)
                 .background(
                     MaterialTheme.colorScheme.surfaceContainerLow,
                     MaterialTheme.shapes.large,
@@ -373,6 +394,7 @@ private fun QueryTabContent(
                 onValueChange = onQueryTextChanged,
                 placeholder = "SELECT * FROM …",
                 modifier = Modifier.fillMaxWidth().weight(1f)
+                    .onFocusChanged { onQueryEditingChange(it.hasFocus) }
                     .testTag(AlohomoraTestTags.Database.QUERY_EDITOR),
                 textStyle = MaterialTheme.typography.bodySmall,
                 singleLine = false,
@@ -390,7 +412,12 @@ private fun QueryTabContent(
 
                 AlohomoraFilledButton(
                     text = "Run",
-                    onClick = onRunQuery,
+                    // Clearing focus drops the keyboard, which is what brings the results back.
+                    onClick = {
+                        focusManager.clearFocus()
+                        onRunQuery()
+                    },
+                    enabled = queryText.isNotBlank(),
                     modifier = Modifier.testTag(AlohomoraTestTags.Database.QUERY_RUN),
                     leadingIcon = {
                         Icon(
@@ -403,48 +430,50 @@ private fun QueryTabContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+        if (!queryEditing) {
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
 
-        Column(
-            modifier = Modifier
-                .weight(0.65f)
-                .testTag(AlohomoraTestTags.Database.QUERY_RESULT),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .weight(0.65f)
+                    .testTag(AlohomoraTestTags.Database.QUERY_RESULT),
             ) {
-                Text(
-                    text = "RESULTS",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.tertiary,
-                )
-
-                queryStatus?.let { status -> QueryStatusChip(status) }
-            }
-
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
-
-            // The error replaces the result rather than sitting above it: a failed query publishes an
-            // empty table, and "No columns" under SQLite's message adds nothing but doubt.
-            if (queryError != null) {
-                ErrorMessage(
-                    message = queryError,
-                    modifier = Modifier.testTag(AlohomoraTestTags.Database.QUERY_ERROR),
-                )
-            } else if (queryResults != null) {
-                DataTableViewer(tableData = queryResults)
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    EmptyState(
-                        icon = Icons.Play,
-                        title = "No results yet",
-                        subtitle = "Write a query above and run it.",
+                    Text(
+                        text = "RESULTS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary,
                     )
+
+                    queryStatus?.let { status -> QueryStatusChip(status) }
+                }
+
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
+
+                // The error replaces the result rather than sitting above it: a failed query publishes an
+                // empty table, and "No columns" under SQLite's message adds nothing but doubt.
+                if (queryError != null) {
+                    ErrorMessage(
+                        message = queryError,
+                        modifier = Modifier.testTag(AlohomoraTestTags.Database.QUERY_ERROR),
+                    )
+                } else if (queryResults != null) {
+                    DataTableViewer(tableData = queryResults)
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyState(
+                            icon = Icons.Play,
+                            title = "No results yet",
+                            subtitle = "Write a query above and run it.",
+                        )
+                    }
                 }
             }
         }
