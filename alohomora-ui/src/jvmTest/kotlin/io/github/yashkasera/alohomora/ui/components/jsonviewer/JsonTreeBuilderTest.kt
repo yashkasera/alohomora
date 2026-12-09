@@ -66,4 +66,15 @@ class JsonTreeBuilderTest {
         assertTrue(tree.nodes["$.items[0]"] is JsonObjectNode)
         assertTrue(tree.nodes["$.items[0].id"] is JsonValueNode)
     }
+
+    @Test
+    fun `a dotted key and a nested key get distinct paths`() {
+        val tree = buildFrom("""{"a.b": 1, "a": {"b": 2}}""")
+
+        val leaves = tree.nodes.values.filterIsInstance<JsonValueNode>()
+
+        assertEquals(2, leaves.size)
+        assertEquals(2, leaves.map { it.path }.toSet().size)
+        assertEquals(setOf("a.b", "b"), leaves.map { it.key }.toSet())
+    }
 }
