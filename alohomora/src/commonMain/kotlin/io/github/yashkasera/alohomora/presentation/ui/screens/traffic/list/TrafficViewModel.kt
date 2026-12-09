@@ -22,6 +22,9 @@ internal data class TrafficState(
     val calls: List<TrafficEntry> = emptyList(),
     /** Every entry matching the filters, loaded or not — what the subtitle reports. */
     val totalCount: Long = 0,
+    /** Whether any traffic exists before the filters apply; keeps the trash and count up under a filter. */
+    val hasAny: Boolean = false,
+    val isFiltered: Boolean = false,
     val showClearConfirmation: Boolean = false,
     val isClearing: Boolean = false,
 )
@@ -65,15 +68,21 @@ internal class TrafficViewModel(
         trafficRepository.count(it.query, it.method, it.failedOnly)
     }
 
+    private val counts = combine(totalCount, trafficRepository.count(), filter) { total, unfiltered, f ->
+        Triple(total, unfiltered > 0, f.query.isNotBlank() || f.method.isNotEmpty() || f.failedOnly)
+    }
+
     val state: StateFlow<TrafficState> = combine(
         window.items,
-        totalCount,
+        counts,
         showClearConfirmation,
         isClearing,
-    ) { calls, total, showClear, clearing ->
+    ) { calls, (total, hasAny, isFiltered), showClear, clearing ->
         TrafficState(
             calls = calls,
             totalCount = total,
+            hasAny = hasAny,
+            isFiltered = isFiltered,
             showClearConfirmation = showClear,
             isClearing = clearing,
         )
@@ -100,6 +109,13 @@ internal class TrafficViewModel(
 
     fun toggleFailedOnly() {
         _failedOnly.value = !_failedOnly.value
+        applyFilter()
+    }
+
+    fun clearFilters() {
+        _query.value = ""
+        _method.value = ""
+        _failedOnly.value = false
         applyFilter()
     }
 

@@ -23,6 +23,8 @@ internal data class EventsState(
     val events: List<Event> = emptyList(),
     /** Every event matching the search, loaded or not — what the subtitle reports. */
     val totalCount: Long = 0,
+    /** Whether any event exists before the search applies; keeps the trash and count up under a search. */
+    val hasAny: Boolean = false,
     val searchQuery: String = "",
     val showProperties: Boolean = false,
     val selectedEvent: Event? = null,
@@ -54,6 +56,7 @@ internal class EventsViewModel(
     val state: StateFlow<EventsState> = combine(
         window.items,
         totalCount,
+        eventsRepository.count(),
         searchQuery,
         showProperties,
         selectedEvent,
@@ -63,15 +66,17 @@ internal class EventsViewModel(
     ) { flows: Array<*> ->
         val events = flows[0] as List<Event>
         val total = flows[1] as Long
-        val query = flows[2] as String
-        val showProps = flows[3] as Boolean
-        val selected = flows[4] as Event?
-        val showSlack = flows[5] as Boolean
-        val showClear = flows[6] as Boolean
-        val clearing = flows[7] as Boolean
+        val unfiltered = flows[2] as Long
+        val query = flows[3] as String
+        val showProps = flows[4] as Boolean
+        val selected = flows[5] as Event?
+        val showSlack = flows[6] as Boolean
+        val showClear = flows[7] as Boolean
+        val clearing = flows[8] as Boolean
         EventsState(
             events = events,
             totalCount = total,
+            hasAny = unfiltered > 0,
             searchQuery = query,
             showProperties = showProps,
             selectedEvent = selected,

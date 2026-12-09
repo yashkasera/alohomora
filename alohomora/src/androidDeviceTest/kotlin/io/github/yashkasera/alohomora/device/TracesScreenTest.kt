@@ -27,7 +27,20 @@ class TracesScreenTest {
         compose.launchConsole(Routes.Traces)
 
         compose.onNodeWithTag(Chrome.EMPTY_STATE).assertIsDisplayed()
-        compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE).assertTextContains("No traces yet")
+        compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE).assertTextContains("No Traces Yet")
+    }
+
+    @Test
+    fun errorFilterWithNoErrorsSaysNoMatchesAndKeepsTheCount() {
+        console.seedSpans(span(traceId = "trace-ok", spanId = "root-ok", name = "GET /orders"))
+
+        compose.launchConsole(Routes.Traces)
+        compose.onNodeWithTag(Traces.ERROR_FILTER).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE).assertTextContains("No Matching Traces")
+        compose.onNodeWithTag(Chrome.TOP_BAR_SUBTITLE).assertTextContains("0 TRACES")
+        compose.onNodeWithTag(Chrome.CLEAR_ALL).assertIsDisplayed()
     }
 
     @Test

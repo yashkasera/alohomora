@@ -113,6 +113,19 @@ class TrafficScreenTest {
     }
 
     @Test
+    fun failedFilterWithNoFailuresSaysNoMatchesAndKeepsTheCount() {
+        console.seedTraffic(traffic(id = "ok", status = 200, index = 0))
+
+        compose.launchConsole(Routes.Traffic)
+        compose.onNodeWithTag(Traffic.FAILED_FILTER).performClick()
+        compose.awaitTag(Chrome.EMPTY_STATE)
+
+        compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE).assertTextContains("No Matching Requests")
+        compose.onNodeWithTag(Chrome.TOP_BAR_SUBTITLE).assertTextContains("0 REQUESTS")
+        compose.onNodeWithTag(Chrome.CLEAR_ALL).assertIsDisplayed()
+    }
+
+    @Test
     fun tappingTheSelectedMethodFilterClearsIt() {
         console.seedTraffic(
             traffic(id = "get-one", method = "GET", index = 0),

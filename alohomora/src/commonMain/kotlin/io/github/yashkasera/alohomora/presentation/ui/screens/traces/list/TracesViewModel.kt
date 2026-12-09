@@ -17,9 +17,13 @@ import kotlinx.coroutines.launch
 @Immutable
 internal data class TracesState(
     val traces: List<TraceSummary> = emptyList(),
+    /** Traces before the search and Errors filter; drives the count, the trash and which empty state shows. */
+    val totalCount: Int = 0,
     val searchQuery: String = "",
     val errorsOnly: Boolean = false,
-)
+) {
+    val isFiltered: Boolean get() = searchQuery.isNotBlank() || errorsOnly
+}
 
 /**
  * Traces for the in-app console list.
@@ -47,9 +51,10 @@ internal class TracesViewModel(
         searchQuery,
         errorsOnly,
     ) { spans, query, errorsOnly ->
+        val all = spans.toTraceSummaries()
         TracesState(
-            traces = spans.toTraceSummaries()
-                .filter { it.matches(query) && (!errorsOnly || it.hasError) },
+            traces = all.filter { it.matches(query) && (!errorsOnly || it.hasError) },
+            totalCount = all.size,
             searchQuery = query,
             errorsOnly = errorsOnly,
         )
@@ -65,6 +70,11 @@ internal class TracesViewModel(
 
     fun onErrorsOnlyChange(value: Boolean) {
         errorsOnly.value = value
+    }
+
+    fun clearFilters() {
+        searchQuery.value = ""
+        errorsOnly.value = false
     }
 
     fun clearAllTraces() {

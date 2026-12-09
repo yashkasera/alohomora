@@ -33,6 +33,7 @@ import io.github.yashkasera.alohomora.common.DateUtils
 import io.github.yashkasera.alohomora.common.trace.TraceSummary
 import io.github.yashkasera.alohomora.common.trace.formatDuration
 import io.github.yashkasera.alohomora.presentation.ui.components.ClearAllAction
+import io.github.yashkasera.alohomora.presentation.ui.components.NoMatchesState
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCardDefaults
 import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
@@ -66,7 +67,7 @@ internal fun TracesScreen(
         topBar = {
             AlohomoraTopBar(
                 title = "Traces",
-                subtitle = if (state.traces.isEmpty()) null else countLabel(state.traces.size, "trace").uppercase(),
+                subtitle = if (state.totalCount == 0) null else countLabel(state.traces.size, "trace").uppercase(),
                 navigationIcon = {
                     AlohomoraIconButton(
                         onClick = onBackClick,
@@ -78,7 +79,7 @@ internal fun TracesScreen(
                 actions = {
                     ClearAllAction(
                         noun = "traces",
-                        hasItems = state.traces.isNotEmpty(),
+                        hasItems = state.totalCount > 0,
                         onConfirm = { viewModel.clearAllTraces() },
                     )
                 },
@@ -114,10 +115,15 @@ internal fun TracesScreen(
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
-                if (state.traces.isEmpty()) {
+                if (state.traces.isEmpty() && state.isFiltered) {
+                    NoMatchesState(
+                        title = "No Matching Traces",
+                        onClearFilters = viewModel::clearFilters,
+                    )
+                } else if (state.traces.isEmpty()) {
                     EmptyState(
                         icon = Icons.Waypoints,
-                        title = "No traces yet",
+                        title = "No Traces Yet",
                         subtitle = "Traces appear here once your tracer is bridged to " +
                             "Alohomora.recordSpan(...).",
                     )
