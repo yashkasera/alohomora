@@ -45,4 +45,10 @@ internal interface ErrorDao {
 
     @Query("SELECT id, place, reason, time, isViewed FROM Error WHERE isViewed = 0 ORDER BY time DESC LIMIT :limit")
     fun observeUnviewed(limit: Int = 50): Flow<List<Error>>
+
+    @Query("SELECT COUNT(*) FROM Error WHERE isViewed = 0")
+    fun countUnviewed(): Flow<Long>
+
+    @Query("UPDATE Error SET isViewed = 1 WHERE isViewed = 0")
+    suspend fun markAllAsViewed()
 }

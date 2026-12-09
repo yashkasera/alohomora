@@ -252,6 +252,8 @@ internal fun OverviewScreen(
                             onTrafficClick = { traffic ->
                                 onNavigate(Routes.TrafficDetails(traffic.id))
                             },
+                            totalCount = state.attentionTotal,
+                            onMarkAllSeen = { viewModel.onEvent(OverviewEvent.MarkAttentionSeen) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag(AlohomoraTestTags.Overview.NEEDS_ATTENTION),

@@ -48,6 +48,7 @@ import io.github.yashkasera.alohomora.ui.theme.dimens
 
 private val AttentionCardHeight = 104.dp
 private val AttentionIconBadgeSize = 40.dp
+private const val MAX_INDICATOR_DOTS = 7
 
 @Composable
 fun NeedsAttentionPager(
@@ -55,6 +56,8 @@ fun NeedsAttentionPager(
     onErrorClick: (Error) -> Unit,
     onTrafficClick: (TrafficEntry) -> Unit,
     modifier: Modifier = Modifier,
+    totalCount: Long = items.size.toLong(),
+    onMarkAllSeen: (() -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -71,10 +74,18 @@ fun NeedsAttentionPager(
                 color = MaterialTheme.colorScheme.tertiary,
             )
             AlohomoraChip(
-                label = items.size.toString(),
+                label = totalCount.toString(),
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
             )
+            Spacer(Modifier.weight(1f))
+            if (onMarkAllSeen != null) {
+                AlohomoraTextButton(
+                    text = "Mark all seen",
+                    onClick = onMarkAllSeen,
+                    size = AlohomoraButtonSize.SMALL,
+                )
+            }
         }
 
         Spacer(Modifier.height(MaterialTheme.dimens.margin.sm))
@@ -106,11 +117,21 @@ fun NeedsAttentionPager(
         }
         if (items.size > 1) {
             Spacer(Modifier.height(MaterialTheme.dimens.margin.sm))
-            AlohomoraPageIndicator(
-                pageCount = items.size,
-                currentPage = pagerState.currentPage,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
+            // One dot per page overflowed the screen past a handful of items.
+            if (items.size <= MAX_INDICATOR_DOTS) {
+                AlohomoraPageIndicator(
+                    pageCount = items.size,
+                    currentPage = pagerState.currentPage,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            } else {
+                Text(
+                    text = "${pagerState.currentPage + 1} / ${items.size}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            }
         }
     }
 }

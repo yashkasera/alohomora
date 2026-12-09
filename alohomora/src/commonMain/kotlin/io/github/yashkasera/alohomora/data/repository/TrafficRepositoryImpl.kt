@@ -37,6 +37,10 @@ internal class TrafficRepositoryImpl(private val dao: TrafficDao) : TrafficRepos
     override fun observeUnviewedFailed(limit: Int): Flow<List<TrafficEntry>> =
         dao.observeUnviewedFailed(limit)
 
+    override fun countUnviewedFailed(): Flow<Long> = dao.countUnviewedFailed()
+
+    override suspend fun markAllFailedAsViewed() = dao.markAllFailedAsViewed()
+
     override fun count(): Flow<Long> = dao.count()
 
     override fun count(query: String, method: String): Flow<Long> =

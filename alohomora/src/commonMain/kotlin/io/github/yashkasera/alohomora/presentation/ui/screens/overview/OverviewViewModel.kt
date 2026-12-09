@@ -27,6 +27,8 @@ internal data class OverviewState(
     val pendingOtp: String? = null,
     val rememberDevice: Boolean = false,
     val attentionItems: List<AttentionItem> = emptyList(),
+    /** Every unviewed error and failed request, not just the ones the pager shows. */
+    val attentionTotal: Long = 0L,
     val activeMockRuleCount: Int = 0,
     val trafficCount: Long = 0L,
     val errorCount: Long = 0L,
@@ -38,6 +40,7 @@ internal sealed class OverviewEvent {
     data class PortChanged(val value: String) : OverviewEvent()
     data class RememberDeviceChanged(val remember: Boolean) : OverviewEvent()
     data object ClearMockRules : OverviewEvent()
+    data object MarkAttentionSeen : OverviewEvent()
 }
 
 internal class OverviewViewModel(
@@ -71,12 +74,14 @@ internal class OverviewViewModel(
         }
         viewModelScope.launch {
             combine(
-                errorRepository.observeUnviewed(),
-                trafficRepository.observeUnviewedFailed(),
-            ) { errors, traffic ->
-                mergeAttentionItems(errors, traffic)
-            }.collect { items ->
-                _state.value = _state.value.copy(attentionItems = items)
+                errorRepository.observeUnviewed(ATTENTION_PAGER_LIMIT),
+                trafficRepository.observeUnviewedFailed(ATTENTION_PAGER_LIMIT),
+                errorRepository.countUnviewed(),
+                trafficRepository.countUnviewedFailed(),
+            ) { errors, traffic, errorTotal, trafficTotal ->
+                mergeAttentionItems(errors, traffic).take(ATTENTION_PAGER_LIMIT) to errorTotal + trafficTotal
+            }.collect { (items, total) ->
+                _state.value = _state.value.copy(attentionItems = items, attentionTotal = total)
             }
         }
         viewModelScope.launch {
@@ -112,6 +117,11 @@ internal class OverviewViewModel(
             }
 
             is OverviewEvent.ClearMockRules -> NetworkRuleEngine.clear()
+
+            is OverviewEvent.MarkAttentionSeen -> viewModelScope.launch {
+                errorRepository.markAllAsViewed()
+                trafficRepository.markAllFailedAsViewed()
+            }
         }
     }
 
@@ -145,3 +155,6 @@ internal class OverviewViewModel(
         }
     }
 }
+
+// A pager of 50 cards was unswipeable; the total is shown on the chip instead.
+private const val ATTENTION_PAGER_LIMIT = 20
