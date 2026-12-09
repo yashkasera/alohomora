@@ -104,7 +104,7 @@ class CacheScreenTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag(Chrome.EMPTY_STATE).assertIsDisplayed()
-        compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE).assertTextContains("No Results")
+        compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE).assertTextContains("No Matching Keys")
     }
 
     /**

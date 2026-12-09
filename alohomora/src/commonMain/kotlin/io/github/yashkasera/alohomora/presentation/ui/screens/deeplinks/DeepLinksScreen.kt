@@ -127,7 +127,7 @@ private fun DeepLinksContent(
         modifier = modifier
             .fillMaxSize()
             .testTag(AlohomoraTestTags.DeepLinks.LIST),
-        contentPadding = PaddingValues(MaterialTheme.dimens.margin.lg),
+        contentPadding = PaddingValues(MaterialTheme.dimens.margin.md),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
     ) {
         item(key = "input") {

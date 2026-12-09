@@ -1,6 +1,8 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.cache
 
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.yashkasera.alohomora.common.countLabel
 import io.github.yashkasera.alohomora.common.DateUtils
 import io.github.yashkasera.alohomora.common.epochMillisOrNull
@@ -41,6 +43,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yashkasera.alohomora.domain.model.CacheEntry
 import io.github.yashkasera.alohomora.domain.model.CacheSource
 import io.github.yashkasera.alohomora.domain.model.CacheType
+import io.github.yashkasera.alohomora.presentation.ui.components.KeyValueDetailsSheet
+import io.github.yashkasera.alohomora.presentation.ui.components.NoMatchesState
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
@@ -54,7 +58,6 @@ import io.github.yashkasera.alohomora.ui.icons.Database
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.icons.Key
 import io.github.yashkasera.alohomora.ui.icons.RefreshCw
-import io.github.yashkasera.alohomora.ui.icons.Search
 import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
 import io.github.yashkasera.alohomora.ui.theme.dimens
@@ -73,7 +76,7 @@ internal fun CacheScreen(
         topBar = {
             AlohomoraTopBar(
                 title = "Cache",
-                subtitle = "KEY-VALUE STORE",
+                subtitle = countLabel(state.totalEntries, "key").uppercase(),
                 navigationIcon = {
                     AlohomoraIconButton(
                         onClick = onBackClick,
@@ -127,10 +130,9 @@ internal fun CacheScreen(
                     subtitle = "Preference stores from your app will appear here",
                 )
             } else if (state.filteredEntries.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Search,
-                    title = "No Results",
-                    subtitle = "Try adjusting your search query",
+                NoMatchesState(
+                    title = "No Matching Keys",
+                    onClearFilters = { viewModel.onSearchQueryChange("") },
                 )
             } else {
                 PreferencesList(entries = state.filteredEntries)
@@ -144,6 +146,7 @@ private fun PreferencesList(
     entries: List<CacheEntry>,
 ) {
     val listState = rememberLazyListState()
+    var openEntry by remember { mutableStateOf<CacheEntry?>(null) }
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -159,6 +162,7 @@ private fun PreferencesList(
             ) { entry ->
                 PreferenceItem(
                     entry = entry,
+                    onClick = { openEntry = entry },
                     modifier = Modifier.testTag(AlohomoraTestTags.Cache.item(entry.key)),
                 )
             }
@@ -166,14 +170,28 @@ private fun PreferencesList(
         }
         ScrollToTopButton(listState)
     }
+    // A row shows two lines of the value; this is the only place to read or copy all of it.
+    openEntry?.let { entry ->
+        KeyValueDetailsSheet(
+            title = entry.key,
+            subtitle = entry.storeName,
+            entries = listOf(
+                "Value" to if (entry.isEncrypted) "[encrypted]" else entry.value,
+                "Type" to entry.type.displayLabel(),
+            ),
+            onDismiss = { openEntry = null },
+        )
+    }
 }
 
 @Composable
 private fun PreferenceItem(
     entry: CacheEntry,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AlohomoraCard(
+        onClick = onClick,
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
     ) {
@@ -313,6 +331,7 @@ private fun PreferenceItemPreview() {
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
             ) {
                 PreferenceItem(
+                    onClick = {},
                     entry = CacheEntry(
                         key = "user_auth_token",
                         value = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY...",
@@ -321,6 +340,7 @@ private fun PreferenceItemPreview() {
                     ),
                 )
                 PreferenceItem(
+                    onClick = {},
                     entry = CacheEntry(
                         key = "dark_mode_enabled",
                         value = "true",
@@ -329,6 +349,7 @@ private fun PreferenceItemPreview() {
                     ),
                 )
                 PreferenceItem(
+                    onClick = {},
                     entry = CacheEntry(
                         key = "encrypted_api_key",
                         value = "[encrypted]",
@@ -338,6 +359,7 @@ private fun PreferenceItemPreview() {
                     ),
                 )
                 PreferenceItem(
+                    onClick = {},
                     entry = CacheEntry(
                         key = "launch_count",
                         value = "42",

@@ -92,5 +92,6 @@ class DeepLinkProtocolTest {
         assertNotNull(deepLinkProblem("home/feed"))
         assertNull(deepLinkProblem("app://home"))
         assertNull(deepLinkProblem("tel:123"))
+        assertNotNull(deepLinkProblem("no such scheme://x"))
     }
 }

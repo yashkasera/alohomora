@@ -82,7 +82,9 @@ fun AlohomoraFilledButton(
     containerColor: Color = MaterialTheme.colorScheme.onBackground,
     contentColor: Color = MaterialTheme.colorScheme.background,
     disabledContainerColor: Color = containerColor.copy(alpha = 0.12f),
-    disabledContentColor: Color = contentColor.copy(alpha = 0.38f),
+    // The container colour, as M3 uses onSurface: the light content colour at 38% over a
+    // 12% container was all but invisible, so a disabled RUN or OPEN read as no button.
+    disabledContentColor: Color = containerColor.copy(alpha = 0.38f),
     leadingIcon: (@Composable (() -> Unit))? = null,
     trailingIcon: (@Composable (() -> Unit))? = null,
     content: (@Composable RowScope.() -> Unit)? = null,
@@ -204,7 +206,9 @@ fun AlohomoraFilledButton(
     containerColor: Color = MaterialTheme.colorScheme.onBackground,
     contentColor: Color = MaterialTheme.colorScheme.background,
     disabledContainerColor: Color = containerColor.copy(alpha = 0.12f),
-    disabledContentColor: Color = contentColor.copy(alpha = 0.38f),
+    // The container colour, as M3 uses onSurface: the light content colour at 38% over a
+    // 12% container was all but invisible, so a disabled RUN or OPEN read as no button.
+    disabledContentColor: Color = containerColor.copy(alpha = 0.38f),
     content: @Composable RowScope.() -> Unit,
 ) {
     Button(
