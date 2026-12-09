@@ -1,5 +1,11 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.error.list
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.yashkasera.alohomora.common.countLabel
+import io.github.yashkasera.alohomora.common.exceptionMessage
+import io.github.yashkasera.alohomora.common.groupedByCause
+import io.github.yashkasera.alohomora.common.ErrorGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +71,7 @@ internal fun ErrorScreen(
         topBar = {
             AlohomoraTopBar(
                 title = "Errors",
-                subtitle = if (state.errors.isEmpty()) null else "${state.totalCount} OCCURRENCES",
+                subtitle = if (state.errors.isEmpty()) null else countLabel(state.totalCount, "occurrence").uppercase(),
                 navigationIcon = {
                     AlohomoraIconButton(
                         onClick = onBackClick,
@@ -103,21 +109,6 @@ internal fun ErrorScreen(
                         .testTag(AlohomoraTestTags.Chrome.SEARCH),
                 )
 
-                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-
-                        .padding(horizontal = MaterialTheme.dimens.margin.md),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "${state.errors.size} TOTAL OCCURRENCES",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
 
             if (state.errors.isEmpty()) {
@@ -129,6 +120,7 @@ internal fun ErrorScreen(
                 )
             } else {
                 val listState = rememberLazyListState()
+                val groups = remember(state.errors) { state.errors.groupedByCause() }
                 LoadMoreNearEnd(listState, onLoadMore = viewModel::loadMore)
                 Box(modifier = Modifier.fillMaxSize()) {
                     LazyColumn(
@@ -139,11 +131,14 @@ internal fun ErrorScreen(
                         contentPadding = PaddingValues(MaterialTheme.dimens.margin.md),
                         verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
                     ) {
-                        items(state.errors, key = { it.id }) { error ->
+                        items(groups, key = { it.latest.id }) { group ->
                             ErrorListItem(
-                                error = error,
-                                onClick = { onNavigateToError(error.id) },
-                                modifier = Modifier.testTag(AlohomoraTestTags.Errors.item(error.id)),
+                                group = group,
+                                onClick = {
+                                    viewModel.markViewed(group.ids)
+                                    onNavigateToError(group.latest.id)
+                                },
+                                modifier = Modifier.testTag(AlohomoraTestTags.Errors.item(group.latest.id)),
                             )
                         }
                         fabClearanceItem()
@@ -157,12 +152,13 @@ internal fun ErrorScreen(
 
 @Composable
 private fun ErrorListItem(
-    error: Error,
+    group: ErrorGroup,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val error = group.latest
     val viewedColors = rememberViewedStateColors(
-        isViewed = error.isViewed,
+        isViewed = group.isViewed,
         unviewedContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.38f),
         unviewedTitleColor = MaterialTheme.colorScheme.error,
     )
@@ -212,10 +208,25 @@ private fun ErrorListItem(
                         style = MaterialTheme.typography.titleMedium,
                         color = viewedColors.titleColor.value,
                     )
-                    AlohomoraChip(
-                        label = "FATAL",
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    if (group.count > 1) {
+                        AlohomoraChip(label = "×${group.count}", uppercase = false)
+                    }
+                    if (group.isFatal) {
+                        AlohomoraChip(
+                            label = "FATAL",
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                }
+                error.exceptionMessage()?.let { message ->
+                    Spacer(Modifier.height(MaterialTheme.dimens.margin.xs))
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.height(MaterialTheme.dimens.margin.xs))
@@ -223,14 +234,15 @@ private fun ErrorListItem(
                 Text(
                     text = error.place ?: "Unknown location",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 Spacer(Modifier.height(MaterialTheme.dimens.margin.sm))
 
                 Text(
-                    text = DateUtils.format(error.time, DateUtils.Format.READABLE_DATE_TIME),
+                    text = DateUtils.format(error.time, DateUtils.Format.MONTH_DAY_TIME),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -239,17 +251,35 @@ private fun ErrorListItem(
     }
 }
 
+private fun errorGroup(
+    id: Long,
+    reason: String?,
+    place: String?,
+    time: Long,
+    isViewed: Boolean = false,
+    isFatal: Boolean = false,
+    count: Int = 1,
+) = ErrorGroup(
+    latest = Error(id = id, reason = reason, place = place, time = time, isViewed = isViewed, isFatal = isFatal),
+    ids = listOf(id),
+    count = count,
+    isViewed = isViewed,
+    isFatal = isFatal,
+)
+
 @Preview
 @Composable
 private fun ErrorListItemFatalPreview() {
     AppTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             ErrorListItem(
-                error = Error(
+                group = errorGroup(
                     id = 1,
                     reason = "java.lang.NullPointerException: Attempt to invoke method on null reference",
                     place = "com.example.app.MainActivity.onCreate(MainActivity.kt:42)",
                     time = 1724234567000L,
+                    isFatal = true,
+                    count = 3,
                 ),
                 onClick = {},
                 modifier = Modifier.padding(MaterialTheme.dimens.margin.md),
@@ -264,7 +294,7 @@ private fun ErrorListItemNoPlacePreview() {
     AppTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             ErrorListItem(
-                error = Error(
+                group = errorGroup(
                     id = 2,
                     reason = "IllegalStateException: Fragment not attached",
                     place = null,
@@ -283,7 +313,7 @@ private fun ErrorListItemViewedPreview() {
     AppTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             ErrorListItem(
-                error = Error(
+                group = errorGroup(
                     id = 3,
                     reason = "java.lang.NullPointerException: Attempt to invoke method on null reference",
                     place = "com.example.app.UserRepository.fetchUser(UserRepository.kt:88)",

@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import io.github.yashkasera.alohomora.common.countLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -364,7 +365,7 @@ private fun FeatureFlagsEmptyState(uiState: FeatureFlagUiState, onClearQuery: ()
         EmptyState(
             icon = Icons.Search,
             title = "No flags match",
-            subtitle = "${uiState.totalCount} flags captured.",
+            subtitle = "${countLabel(uiState.totalCount, "flag")} captured.",
             action = {
                 AlohomoraIconButton(onClick = onClearQuery) {
                     Icon(imageVector = Icons.Search, contentDescription = "Clear the filter")

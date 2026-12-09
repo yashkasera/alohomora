@@ -1,6 +1,9 @@
 package io.github.yashkasera.alohomora.common
 
 import kotlin.test.Test
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
+import kotlin.test.assertNull
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
@@ -56,5 +59,18 @@ class EventPropertiesTest {
         val rendered = event(element).prettyProperties()
 
         assertEquals(element, Json.parseToJsonElement(rendered))
+    }
+
+    @Test
+    fun `the summary lists top level keys on one line`() {
+        val summary = event(buildJsonObject { put("cartId", "c-77"); put("items", 3) }).propertiesSummary()
+        assertEquals("cartId: c-77 · items: 3", summary)
+    }
+
+    @Test
+    fun `no properties means no summary`() {
+        assertNull(event(null).propertiesSummary())
+        assertNull(event(JsonNull).propertiesSummary())
+        assertNull(event(buildJsonObject { }).propertiesSummary())
     }
 }

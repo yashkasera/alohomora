@@ -21,6 +21,7 @@ import io.github.yashkasera.alohomora.data.datasource.local.TrafficDao
 
 @Database(
     entities = [Event::class, TrafficEntry::class, Error::class, Screen::class, Span::class],
+    // 8: Error gained `isFatal`, set only by the crash handler. Wipes captured data once.
     // 7: TrafficEntry and Event gained an index on `time`, which every list query orders by.
     //    Wipes captured data once, like every bump.
     // 6: TrafficEntry gained `requestBodyBase64`, the bytes of a binary request body. The
@@ -28,7 +29,7 @@ import io.github.yashkasera.alohomora.data.datasource.local.TrafficDao
     // 5: TrafficEntry gained `mockedBy` column for network mocking support.
     // 4: added the Span table for distributed trace capture.
     // 3: Error.id gained `autoGenerate`, which changes its column to AUTOINCREMENT.
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 @ConstructedBy(AlohomoraDbConstructor::class)

@@ -46,11 +46,13 @@ class TrafficDetailsScreenTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("REQUEST HEADERS").assertIsDisplayed()
-        compose.onNodeWithText("Accept: application/json").assertIsDisplayed()
+        // Name and value are separate nodes since headers render as name-over-value rows.
+        compose.onNodeWithText("Accept").assertIsDisplayed()
         // The pager composes the neighbouring page, so existence alone would pass without the tab
         // switch above — but the body sits below the fold on a phone, so only its existence is
         // assertable here. The header assertions above are what prove the tab actually changed.
-        compose.onNodeWithText("""{"title":"hello"}""").assertExists()
+        // JSON bodies are pretty-printed, so match the reformatted pair rather than the raw string.
+        compose.onNodeWithText(""""title": "hello"""", substring = true).assertExists()
     }
 
     @Test
@@ -66,7 +68,7 @@ class TrafficDetailsScreenTest {
         compose.onNodeWithText("RESPONSE HEADERS").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Content-Type: application/json").assertIsDisplayed()
+        compose.onNodeWithText("Content-Type").assertIsDisplayed()
     }
 
     @Test

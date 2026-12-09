@@ -15,6 +15,9 @@ data class Error(
     val stackTrace: String? = null,
     val time: Long = Clock.System.now().toEpochMilliseconds(),
     val isViewed: Boolean = false,
+    // Defaults to false so an app predating the field decodes; its crashes then lose the badge,
+    // which beats the old behaviour of badging every handled recordError call as FATAL.
+    val isFatal: Boolean = false,
 )
 
 /**
@@ -31,3 +34,16 @@ data class Error(
 fun Error.exceptionTypeName(): String =
     reason?.substringBefore(":")?.substringAfterLast(".")?.takeIf { it.isNotBlank() }
         ?: "Unknown Exception"
+
+/** Plain-text report for copy and share: reason, place, time and the full stack trace. */
+fun Error.toReport(): String = buildString {
+    appendLine(reason ?: "Unknown exception")
+    place?.let { appendLine("at $it") }
+    appendLine(DateUtils.format(time, DateUtils.Format.ISO_DATE_TIME) + if (isFatal) " (fatal)" else " (handled)")
+    appendLine()
+    append(stackTrace ?: "No stack trace available")
+}
+
+/** The part of [Error.reason] after the exception type, or null when the reason is the type alone. */
+fun Error.exceptionMessage(): String? =
+    reason?.substringAfter(": ", missingDelimiterValue = "")?.trim()?.takeIf { it.isNotEmpty() }

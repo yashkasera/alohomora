@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.traces.detail
 
+import io.github.yashkasera.alohomora.common.countLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -90,7 +91,7 @@ internal fun TraceDetailsScreen(
             AlohomoraTopBar(
                 // The root span name, which is data rather than a re-title of the section.
                 title = state.summary?.rootSpanName ?: "Trace",
-                subtitle = state.summary?.let { "${it.spanCount} SPANS" },
+                subtitle = state.summary?.let { countLabel(it.spanCount, "span").uppercase() },
                 navigationIcon = {
                     AlohomoraIconButton(
                         onClick = onBackClick,
@@ -135,10 +136,9 @@ internal fun TraceDetailsScreen(
             if (state.showWaterfall) {
                 WaterfallMode(state = state, viewModel = viewModel)
             } else {
-                // The lane scales with the actual viewport, so rotating to landscape buys track
-                // resolution instead of leaving a 72dp sliver beside a huge name column.
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val laneWidth = traceSpanLaneWidth(maxWidth)
+                SpanListAxis(window = state.window)
+                AlohomoraHorizontalDivider()
+                Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = lazyListState,
                         modifier = Modifier
@@ -152,7 +152,6 @@ internal fun TraceDetailsScreen(
                                 isSelected = row.span.spanId == state.selectedSpanId,
                                 onToggleCollapse = { viewModel.toggleCollapse(row.span.spanId) },
                                 onSelect = { viewModel.selectSpan(row.span.spanId) },
-                                laneWidth = laneWidth,
                             )
                             AlohomoraHorizontalDivider()
                         }

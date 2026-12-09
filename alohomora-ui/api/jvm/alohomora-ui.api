@@ -155,6 +155,10 @@ public final class io/github/yashkasera/alohomora/ui/components/AlohomoraSplitBu
 	public static final fun AlohomoraSplitButton (Lkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class io/github/yashkasera/alohomora/ui/components/AlohomoraStackTraceKt {
+	public static final fun AlohomoraStackTrace (Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class io/github/yashkasera/alohomora/ui/components/AlohomoraStepMatchRowKt {
 	public static final fun AlohomoraStepMatchRow (Ljava/lang/String;ZZLandroidx/compose/ui/Modifier;Ljava/lang/String;Landroidx/compose/runtime/Composer;II)V
 }
@@ -324,6 +328,13 @@ public final class io/github/yashkasera/alohomora/ui/components/ComposableSingle
 	public final fun getLambda$-1735906480$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$-230305016$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$-72695883$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
+}
+
+public final class io/github/yashkasera/alohomora/ui/components/ComposableSingletons$AlohomoraStackTraceKt {
+	public static final field INSTANCE Lio/github/yashkasera/alohomora/ui/components/ComposableSingletons$AlohomoraStackTraceKt;
+	public fun <init> ()V
+	public final fun getLambda$1667510120$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$846895373$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
 }
 
 public final class io/github/yashkasera/alohomora/ui/components/ComposableSingletons$AlohomoraTabsKt {
@@ -919,6 +930,7 @@ public final class io/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$E
 	public static final field COPY Ljava/lang/String;
 	public static final field INSTANCE Lio/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$ErrorDetails;
 	public static final field ROOT Ljava/lang/String;
+	public static final field SHARE Ljava/lang/String;
 	public static final field STACK_TRACE Ljava/lang/String;
 }
 
@@ -1009,6 +1021,7 @@ public final class io/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$T
 
 public final class io/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$Traffic {
 	public static final field $stable I
+	public static final field FAILED_FILTER Ljava/lang/String;
 	public static final field INSTANCE Lio/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$Traffic;
 	public static final field LIST Ljava/lang/String;
 	public final fun item (Ljava/lang/String;)Ljava/lang/String;

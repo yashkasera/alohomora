@@ -65,6 +65,10 @@ internal class ErrorViewModel(
         window.setFilter(query)
     }
 
+    fun markViewed(ids: List<Long>) {
+        viewModelScope.launch { ids.forEach { errorRepository.markAsViewed(it) } }
+    }
+
     fun clearAllErrors() {
         viewModelScope.launch {
             errorRepository.clearAll()

@@ -1,5 +1,9 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import io.github.yashkasera.alohomora.common.countLabel
+import io.github.yashkasera.alohomora.common.exceptionMessage
+import io.github.yashkasera.alohomora.common.groupedByCause
+import io.github.yashkasera.alohomora.common.ErrorGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,9 +85,9 @@ fun ErrorsPanel(
                 title = "Errors",
                 layout = TopBarLayout.START_ALIGNED,
                 subtitle = if (query.isBlank()) {
-                    "${totalCount.size} errors"
+                    countLabel(totalCount.size, "error")
                 } else {
-                    "${errors.size} of ${totalCount.size} errors"
+                    "${errors.size} of ${countLabel(totalCount.size, "error")}"
                 },
                 actions = {
                     AlohomoraIconButton(onClick = { showClearConfirmation = true }) {
@@ -132,6 +136,7 @@ fun ErrorsPanel(
                         subtitle = "No errors match the current filter.",
                     )
                 } else {
+                    val groups = remember(errors) { errors.groupedByCause() }
                     LazyColumn(
                         state = lazyListState,
                         modifier = Modifier.fillMaxSize(),
@@ -140,12 +145,12 @@ fun ErrorsPanel(
                             MaterialTheme.dimens.margin.md,
                         ),
                     ) {
-                        items(errors, key = { error -> error.id }) { error ->
+                        items(groups, key = { group -> group.latest.id }) { group ->
                             ErrorRow(
-                                error = error,
+                                group = group,
                                 onClick = {
-                                    devToolsViewModel.markErrorViewed(error.id)
-                                    onErrorClick(error)
+                                    group.ids.forEach(devToolsViewModel::markErrorViewed)
+                                    onErrorClick(group.latest)
                                 },
                             )
                         }
@@ -173,11 +178,12 @@ fun ErrorsPanel(
 
 @Composable
 private fun ErrorRow(
-    error: Error,
+    group: ErrorGroup,
     onClick: () -> Unit,
 ) {
+    val error = group.latest
     val viewedColors = rememberViewedStateColors(
-        isViewed = error.isViewed,
+        isViewed = group.isViewed,
         unviewedContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.38f),
         unviewedTitleColor = MaterialTheme.colorScheme.error,
     )
@@ -225,11 +231,16 @@ private fun ErrorRow(
                         style = MaterialTheme.typography.titleSmall,
                         color = viewedColors.titleColor.value,
                     )
-                    AlohomoraChip(
-                        label = "FATAL",
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    )
+                    if (group.count > 1) {
+                        AlohomoraChip(label = "×${group.count}", uppercase = false)
+                    }
+                    if (group.isFatal) {
+                        AlohomoraChip(
+                            label = "FATAL",
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
                     Text(
                         text = DateUtils.format(error.time, DateUtils.Format.HH_MM_SS_3MS),
                         style = MaterialTheme.typography.labelSmall,
@@ -249,9 +260,10 @@ private fun ErrorRow(
 
                 Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
 
-                error.reason?.takeIf { it.isNotBlank() }?.let { reason ->
+                // The title already names the type; repeating it here was the duplicate line.
+                error.exceptionMessage()?.let { message ->
                     Text(
-                        text = reason,
+                        text = message,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,

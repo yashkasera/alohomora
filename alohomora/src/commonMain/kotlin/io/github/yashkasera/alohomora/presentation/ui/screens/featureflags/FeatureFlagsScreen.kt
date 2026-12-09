@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.featureflags
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import io.github.yashkasera.alohomora.common.countLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,7 +72,7 @@ internal fun FeatureFlagsScreen(
         topBar = {
             AlohomoraTopBar(
                 title = "Feature Flags",
-                subtitle = "flags & config",
+                subtitle = "RUNTIME TOGGLES",
                 navigationIcon = {
                     AlohomoraIconButton(
                         onClick = onBackClick,
@@ -84,7 +86,10 @@ internal fun FeatureFlagsScreen(
         bottomBar = {
             FeatureFlagsFooter(
                 modifier = Modifier
-                    .padding(MaterialTheme.dimens.margin.lg)
+                    .padding(
+                        horizontal = MaterialTheme.dimens.margin.lg,
+                        vertical = MaterialTheme.dimens.margin.sm,
+                    )
                     .testTag(AlohomoraTestTags.FeatureFlags.FOOTER),
                 totalCount = state.totalCount,
                 filteredCount = state.filteredCount,
@@ -282,34 +287,33 @@ private fun FeatureFlagsFooter(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                horizontal = MaterialTheme.dimens.margin.md,
+                vertical = MaterialTheme.dimens.margin.xs,
+            )
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .then(modifier),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(
-                text = "FEATURE FLAGS",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val text = buildString {
-                if (filteredCount != totalCount) {
-                    append("$filteredCount of $totalCount flags")
-                } else {
-                    append("$totalCount flags")
-                }
-                if (sourceCount > 0) {
-                    append(" from $sourceCount source${if (sourceCount > 1) "s" else ""}")
-                }
+        // One line: a two-line card ate a quarter of the height in landscape.
+        val text = buildString {
+            if (filteredCount != totalCount) {
+                append("$filteredCount of ${countLabel(totalCount, "flag")}")
+            } else {
+                append(countLabel(totalCount, "flag"))
             }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            if (sourceCount > 0) {
+                append(" from ${countLabel(sourceCount, "source")}")
+            }
         }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

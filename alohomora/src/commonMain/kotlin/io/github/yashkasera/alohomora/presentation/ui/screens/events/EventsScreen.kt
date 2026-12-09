@@ -1,5 +1,8 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.events
 
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.yashkasera.alohomora.common.countLabel
+import io.github.yashkasera.alohomora.common.propertiesSummary
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,8 +57,8 @@ import io.github.yashkasera.alohomora.ui.components.fabClearanceItem
 import io.github.yashkasera.alohomora.ui.components.rememberViewedStateColors
 import io.github.yashkasera.alohomora.ui.icons.ArrowLeft
 import io.github.yashkasera.alohomora.ui.icons.ChartLine
-import io.github.yashkasera.alohomora.ui.icons.Eye
-import io.github.yashkasera.alohomora.ui.icons.EyeOff
+import io.github.yashkasera.alohomora.ui.icons.ChevronsUpDown
+import io.github.yashkasera.alohomora.ui.icons.ChevronsDownUp
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.icons.Trash
 import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags
@@ -77,7 +80,7 @@ internal fun EventsScreen(onBackClick: () -> Unit) {
         topBar = {
             AlohomoraTopBar(
                 title = "Events",
-                subtitle = if (state.events.isEmpty()) null else "${state.totalCount} EVENTS",
+                subtitle = if (state.events.isEmpty()) null else countLabel(state.totalCount, "event").uppercase(),
                 navigationIcon = {
                     AlohomoraIconButton(
                         onClick = onBackClick,
@@ -92,8 +95,8 @@ internal fun EventsScreen(onBackClick: () -> Unit) {
                         modifier = Modifier.testTag(AlohomoraTestTags.Events.PROPERTIES_TOGGLE),
                     ) {
                         Icon(
-                            imageVector = if (state.showProperties) Icons.Eye else Icons.EyeOff,
-                            contentDescription = if (state.showProperties) "Hide properties" else "Show properties",
+                            imageVector = if (state.showProperties) Icons.ChevronsDownUp else Icons.ChevronsUpDown,
+                            contentDescription = if (state.showProperties) "Collapse properties" else "Expand properties",
                         )
                     }
                     if (state.events.isNotEmpty()) {
@@ -259,6 +262,17 @@ internal fun EventItem(
                     )
                 }
 
+                val summary = remember(event.id, event.time) { event.propertiesSummary() }
+                if (!showProperties && summary != null) {
+                    Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (showProperties) {
                     Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
                     val properties = remember(event.id, event.time) {

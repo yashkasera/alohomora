@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import io.github.yashkasera.alohomora.common.countLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -470,7 +471,7 @@ private fun CacheEmptyState(state: CacheUiState, onClearQuery: () -> Unit) {
             icon = Icons.Search,
             title = "No entries match",
             subtitle = buildString {
-                append("${state.totalCount} keys captured.")
+                append("${countLabel(state.totalCount, "key")} captured.")
                 if (state.pendingCount > 0) {
                     append(" ${state.pendingCount} still loading and cannot be searched yet.")
                 }

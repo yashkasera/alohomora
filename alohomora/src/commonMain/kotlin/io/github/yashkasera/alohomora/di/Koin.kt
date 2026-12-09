@@ -104,7 +104,7 @@ internal val appModule = module {
     viewModel { FeatureFlagsViewModel(get()) }
     viewModel { GitHistoryViewModel() }
     viewModel { ErrorViewModel(get()) }
-    viewModel { (errorId: Long) -> ErrorDetailsViewModel(errorId, get(), get()) }
+    viewModel { (errorId: Long) -> ErrorDetailsViewModel(errorId, get(), get(), get()) }
     viewModel { TracesViewModel(get()) }
     viewModel { (traceId: String) -> TraceDetailsViewModel(traceId, get()) }
     viewModel { (trafficId: String) -> ReplayViewModel(trafficId, get(), get(), get()) }

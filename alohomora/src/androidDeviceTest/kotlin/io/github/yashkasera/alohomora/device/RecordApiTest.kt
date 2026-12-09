@@ -116,9 +116,8 @@ class RecordApiTest {
 
         compose.launchConsole(Routes.Events)
 
-        // The properties toggle defaults to on, so the row renders the properties through
-        // `prettyProperties()` — indented JSON with a space after the colon.
-        compose.awaitText("\"step\": \"cart\"")
+        // Properties are collapsed by default, so the row shows the one-line summary.
+        compose.awaitText("step: cart")
     }
 
     @Test

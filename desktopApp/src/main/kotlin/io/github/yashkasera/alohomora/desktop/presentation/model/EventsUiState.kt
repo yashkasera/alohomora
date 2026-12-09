@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.presentation.model
 
+import io.github.yashkasera.alohomora.common.countLabel
 import io.github.yashkasera.alohomora.common.Event
 import io.github.yashkasera.alohomora.desktop.data.local.EventStore
 
@@ -144,7 +145,7 @@ data class EventsUiState(
  * stream — the same reason `TracesViewModel` exposes a span count.
  */
 fun eventsSubtitle(state: EventsUiState): String = buildString {
-    append("${state.totalCount} events")
+    append(countLabel(state.totalCount, "event"))
     if (state.shownCount != state.totalCount) append(" · ${state.shownCount} shown")
     if (state.atStoreCap) append(" · oldest dropped at ${EventStore.MAX_ENTRIES}")
 }

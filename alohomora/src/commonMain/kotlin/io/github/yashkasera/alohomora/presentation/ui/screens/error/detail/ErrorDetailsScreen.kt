@@ -1,5 +1,15 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.error.detail
 
+import io.github.yashkasera.alohomora.ui.components.AlohomoraStackTrace
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Text
+import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
+import io.github.yashkasera.alohomora.ui.icons.Share
+import io.github.yashkasera.alohomora.common.DateUtils
+import io.github.yashkasera.alohomora.common.exceptionMessage
+import io.github.yashkasera.alohomora.common.toReport
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,22 +79,16 @@ internal fun ErrorDetailsScreen(
                 actions = {
                     state.error?.let { error ->
                         AlohomoraIconButton(
-                            onClick = {
-                                clipboardCopy.copy(
-                                    buildString {
-                                        appendLine(error.reason ?: "Unknown exception")
-                                        appendLine(error.place ?: "")
-                                        appendLine()
-                                        append(error.stackTrace ?: "")
-                                    },
-                                )
-                            },
+                            onClick = { clipboardCopy.copy(error.toReport()) },
                             modifier = Modifier.testTag(AlohomoraTestTags.ErrorDetails.COPY),
                         ) {
-                            Icon(
-                                Icons.Copy,
-                                contentDescription = "Copy error",
-                            )
+                            Icon(Icons.Copy, contentDescription = "Copy error")
+                        }
+                        AlohomoraIconButton(
+                            onClick = viewModel::share,
+                            modifier = Modifier.testTag(AlohomoraTestTags.ErrorDetails.SHARE),
+                        ) {
+                            Icon(Icons.Share, contentDescription = "Share error")
                         }
                     }
                 },
@@ -127,37 +131,60 @@ private fun ErrorDetailsContent(
     error: Error,
     modifier: Modifier = Modifier,
 ) {
-    val errorTint = MaterialTheme.colorScheme.error
-
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = MaterialTheme.dimens.margin.xl),
+            .padding(horizontal = MaterialTheme.dimens.margin.lg),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
     ) {
-        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
+        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
+        ErrorSummary(error)
+        AlohomoraStackTrace(
+            stackTrace = error.stackTrace,
+            modifier = Modifier.testTag(AlohomoraTestTags.ErrorDetails.STACK_TRACE),
+        )
+        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
+    }
+}
 
-        Box(
-            modifier = Modifier
-                .size(MaterialTheme.dimens.icon.xl)
-                .background(errorTint.copy(alpha = 0.12f), CircleShape),
-            contentAlignment = Alignment.Center,
+@Composable
+private fun ErrorSummary(error: Error) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.38f))
+            .padding(MaterialTheme.dimens.margin.lg),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.CircleAlert,
-                contentDescription = null,
-                tint = errorTint,
-                modifier = Modifier.size(MaterialTheme.dimens.icon.lg),
+            AlohomoraChip(
+                label = if (error.isFatal) "FATAL" else "HANDLED",
+                containerColor = if (error.isFatal) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                },
+                contentColor = if (error.isFatal) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            Text(
+                text = DateUtils.format(error.time, DateUtils.Format.ISO_DATE_TIME),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-
-        AlohomoraCodeBlock(
-            content = error.stackTrace ?: "No stack trace available",
-            modifier = Modifier.testTag(AlohomoraTestTags.ErrorDetails.STACK_TRACE),
-            isScrollable = false,
+        Text(
+            text = error.exceptionMessage() ?: error.reason ?: "Unknown exception",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
-
-        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
     }
 }
 

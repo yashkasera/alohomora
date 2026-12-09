@@ -111,11 +111,13 @@ object Seed {
         place: String = "com.example.Thing.doWork(Thing.kt:12)",
         index: Int = 0,
         stackTrace: String = "java.lang.IllegalStateException: boom\n\tat com.example.Thing.doWork(Thing.kt:12)",
+        fatal: Boolean = false,
     ) = Error(
         reason = reason,
         place = place,
         stackTrace = stackTrace,
         time = BASE_MILLIS + index * 1_000L,
+        isFatal = fatal,
     )
 
     /**

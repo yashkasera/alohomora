@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import io.github.yashkasera.alohomora.presentation.navigation.Routes
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCardDefaults
-import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
 import io.github.yashkasera.alohomora.ui.icons.Activity
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.icons.Route
@@ -108,10 +107,12 @@ private fun CountBadge(
         },
         modifier = modifier,
     ) { label ->
-        AlohomoraChip(
-            label = label,
-            containerColor = tint.copy(alpha = 0.12f),
-            contentColor = tint,
+        // Plain text, not a chip: this is how much the module holds. Only Needs Attention counts
+        // unseen items, and a notification-style chip made the two read as the same number.
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = tint.copy(alpha = 0.7f),
         )
     }
 }

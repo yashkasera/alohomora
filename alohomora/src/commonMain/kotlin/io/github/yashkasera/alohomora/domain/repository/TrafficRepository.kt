@@ -8,6 +8,7 @@ internal interface TrafficRepository : Repository<TrafficEntry, String> {
     fun list(
         query: String = "",
         method: String = "",
+        failedOnly: Boolean = false,
         page: Int = 0,
         pageSize: Int = 20,
     ): Flow<List<TrafficEntry>>
@@ -27,5 +28,5 @@ internal interface TrafficRepository : Repository<TrafficEntry, String> {
 
     fun count(): Flow<Long>
 
-    fun count(query: String, method: String): Flow<Long>
+    fun count(query: String, method: String, failedOnly: Boolean = false): Flow<Long>
 }

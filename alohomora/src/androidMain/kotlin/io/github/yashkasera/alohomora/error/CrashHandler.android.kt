@@ -35,7 +35,7 @@ private fun recordFatal(throwable: Throwable, place: String) {
     try {
         runBlocking {
             withTimeoutOrNull(ErrorCapture.FATAL_TIMEOUT_MILLIS.milliseconds) {
-                AlohomoraImpl.persistError(ErrorCapture.toError(throwable, place))
+                AlohomoraImpl.persistError(ErrorCapture.toError(throwable, place, fatal = true))
             } ?: Logger.d { "[Alohomora] timed out persisting fatal; crash not recorded" }
         }
     } catch (e: Throwable) {

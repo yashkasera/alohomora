@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import io.github.yashkasera.alohomora.ui.components.AlohomoraStackTrace
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -78,9 +79,17 @@ fun ErrorDetailsSideSheet(
                     onClose = onDismiss,
                     actions = {
                         AlohomoraChip(
-                            label = "FATAL",
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            label = if (selected.isFatal) "FATAL" else "HANDLED",
+                            containerColor = if (selected.isFatal) {
+                                MaterialTheme.colorScheme.errorContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            contentColor = if (selected.isFatal) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
                         AlohomoraIconButton(
                             onClick = {
@@ -150,19 +159,7 @@ private fun ColumnScope.ErrorDetailsContent(error: Error) {
             KeyValueRow(label = "Place", value = place)
         }
 
-        val trace = error.stackTrace?.takeIf(String::isNotBlank)
-        if (trace != null) {
-            SectionLabel("Stack Trace")
-            AlohomoraCodeBlock(
-                content = trace,
-            )
-        } else {
-            SectionLabel("Stack Trace")
-            Text(
-                text = "No stack trace was recorded for this error.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        SectionLabel("Stack Trace")
+        AlohomoraStackTrace(stackTrace = error.stackTrace?.takeIf(String::isNotBlank))
     }
 }

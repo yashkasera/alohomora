@@ -54,6 +54,7 @@ internal object ErrorCapture {
         throwable: Throwable,
         place: String?,
         time: Long = Clock.System.now().toEpochMilliseconds(),
+        fatal: Boolean = false,
     ): Error {
         val stackTrace = throwable.stackTraceToString()
         return Error(
@@ -61,6 +62,7 @@ internal object ErrorCapture {
             reason = throwable.describe(),
             stackTrace = stackTrace,
             time = time,
+            isFatal = fatal,
         )
     }
 

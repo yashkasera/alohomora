@@ -114,4 +114,10 @@ class ErrorCaptureTest {
         assertFalse(ErrorCapture.claimFatal(), "re-entrant claim must be refused")
         assertFalse(ErrorCapture.claimFatal())
     }
+
+    @Test
+    fun `only the crash handler path marks an error fatal`() {
+        assertFalse(ErrorCapture.toError(IllegalStateException("boom"), place = null).isFatal)
+        assertTrue(ErrorCapture.toError(IllegalStateException("boom"), place = null, fatal = true).isFatal)
+    }
 }

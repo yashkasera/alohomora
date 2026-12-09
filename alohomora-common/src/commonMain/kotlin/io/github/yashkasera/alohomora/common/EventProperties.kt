@@ -3,6 +3,8 @@ package io.github.yashkasera.alohomora.common
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 private val prettyJson = Json {
     prettyPrint = true
@@ -40,4 +42,17 @@ fun String.clampLines(max: Int): String {
     val lines = lines()
     if (lines.size <= max) return this
     return lines.take(max).joinToString("\n") + "\n… ${lines.size - max} more lines"
+}
+
+/**
+ * One-line `key: value · key: value` preview of the top-level properties, or null when there are
+ * none. Rows show this collapsed so a screen holds more than three events.
+ */
+fun Event.propertiesSummary(): String? {
+    val obj = properties?.takeUnless { it is JsonNull } as? JsonObject ?: return null
+    if (obj.isEmpty()) return null
+    return obj.entries.joinToString(" · ") { (key, value) ->
+        val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.content ?: value.toString()
+        "$key: $text"
+    }
 }

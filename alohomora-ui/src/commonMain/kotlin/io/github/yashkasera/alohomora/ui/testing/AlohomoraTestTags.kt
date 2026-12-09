@@ -65,6 +65,7 @@ object AlohomoraTestTags {
 
         /** [method] is the uppercase HTTP method the chip filters on. */
         fun methodFilter(method: String) = "alohomora_traffic_filter_$method"
+        const val FAILED_FILTER = "alohomora_traffic_filter_failed"
     }
 
     object TrafficDetails {
@@ -145,8 +146,9 @@ object AlohomoraTestTags {
         const val ROOT = "alohomora_error_details"
         const val STACK_TRACE = "alohomora_error_details_stack_trace"
 
-        /** Copies reason, place and stack trace to the clipboard. This screen has no share action. */
+        /** Copies reason, place and stack trace to the clipboard. */
         const val COPY = "alohomora_error_details_copy"
+        const val SHARE = "alohomora_error_details_share"
     }
 
     object Cache {

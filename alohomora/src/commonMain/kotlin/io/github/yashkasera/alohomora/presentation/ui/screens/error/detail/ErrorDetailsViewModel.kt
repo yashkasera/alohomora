@@ -1,5 +1,8 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.error.detail
 
+import io.github.yashkasera.alohomora.common.toReport
+import io.github.yashkasera.alohomora.utils.share.ShareManager
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yashkasera.alohomora.common.Error
@@ -20,7 +23,12 @@ internal class ErrorDetailsViewModel(
     private val errorId: Long,
     getErrorDetailsUseCase: GetErrorDetailsUseCase,
     private val markErrorAsViewedUseCase: MarkErrorAsViewedUseCase,
+    private val shareManager: ShareManager,
 ) : ViewModel() {
+
+    fun share() {
+        state.value.error?.let { shareManager.shareText(it.toReport()) }
+    }
 
     init {
         markAsViewed()
