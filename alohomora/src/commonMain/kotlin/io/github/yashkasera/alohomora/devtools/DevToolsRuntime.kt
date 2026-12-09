@@ -134,15 +134,20 @@ internal object DevToolsServerStatus {
 }
 
 @OptIn(ExperimentalAtomicApi::class)
+// The database comes in lazily: hosts call startDevToolsServer() from Application.onCreate, and
+// resolving AlohomoraDb there ran its open and PRAGMA quick_check on the main thread.
 internal class DevToolsRuntime(
-    private val eventsRepository: EventsRepository,
-    private val database: AlohomoraDb,
+    eventsRepositoryLazy: Lazy<EventsRepository>,
+    databaseLazy: Lazy<AlohomoraDb>,
     private val cacheInspector: DevToolsCacheInspector,
     private val server: DevToolsTcpServer,
     appDatabaseProvider: DevToolsAppDatabaseProvider,
     private val trustStore: DevToolsTrustStore,
     private val featureFlagStore: FeatureFlagStore,
 ) {
+    private val eventsRepository: EventsRepository by eventsRepositoryLazy
+    private val database: AlohomoraDb by databaseLazy
+
     private val exceptionHandler = CoroutineExceptionHandler { _, t ->
         println("[Alohomora] DevTools uncaught exception: ${t.message}")
     }
@@ -160,7 +165,7 @@ internal class DevToolsRuntime(
     // connection would reset on every reconnect. See PairingThrottle.
     private val pairingThrottle = PairingThrottle()
 
-    private val databaseInspector = DevToolsDatabaseInspector(database, appDatabaseProvider)
+    private val databaseInspector by lazy { DevToolsDatabaseInspector(database, appDatabaseProvider) }
 
     @Volatile
     private var defaultDatabaseName: String? = null

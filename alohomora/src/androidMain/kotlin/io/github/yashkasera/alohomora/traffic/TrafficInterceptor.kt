@@ -15,6 +15,9 @@ import okhttp3.RequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
+import okio.Sink
+import okio.Timeout
+import okio.buffer
 
 /**
  * OkHttp interceptor that records traffic into Alohomora.
@@ -176,13 +179,12 @@ class TrafficInterceptor(
             return BodySnapshot(TrafficEntry.UNABLE_PARSE_MESSAGE)
         }
         return try {
-            val buffer = Buffer()
-            writeTo(buffer)
-            // Bounded read. The cap previously applied only to responses (via peekBody), so a
-            // large multipart upload was materialised in full as a UTF-16 String and again as
-            // a SQLite row. One byte past the cap lets decodeText cut on a character boundary.
-            val size = buffer.size
-            val bytes = buffer.readByteArray(minOf(size, MAX_BODY_BYTES + 1))
+            // Keeps one byte past the cap (so decodeText can cut on a character boundary) and only
+            // counts the rest. A Buffer took the whole body, so a 10 MB multipart upload sat in heap.
+            val capped = CappedSink(MAX_BODY_BYTES + 1)
+            capped.buffer().use { writeTo(it) }
+            val size = capped.totalBytes
+            val bytes = capped.kept.readByteArray()
             // Strict, unlike readUtf8: a lenient decode swapped invalid bytes for U+FFFD, so
             // replaying a binary body sent different bytes. Binary is kept as base64 instead.
             val captured = CapturedBody.requestBody(bytes, size, MAX_BODY_BYTES.toInt(), contentType)
@@ -215,6 +217,23 @@ class TrafficInterceptor(
             trace.duration = (System.nanoTime() - sentAtNanos) / 1_000_000
             collector.onResponseReceived(trace)
         }.onFailure { it.logCaptureFailure("failure") }
+    }
+
+    private class CappedSink(private val limit: Long) : Sink {
+        val kept = Buffer()
+        var totalBytes = 0L
+            private set
+
+        override fun write(source: Buffer, byteCount: Long) {
+            val keep = minOf(byteCount, limit - kept.size).coerceAtLeast(0)
+            if (keep > 0) kept.write(source, keep)
+            source.skip(byteCount - keep)
+            totalBytes += byteCount
+        }
+
+        override fun flush() = Unit
+        override fun timeout(): Timeout = Timeout.NONE
+        override fun close() = Unit
     }
 
     private fun Throwable.logCaptureFailure(stage: String) {

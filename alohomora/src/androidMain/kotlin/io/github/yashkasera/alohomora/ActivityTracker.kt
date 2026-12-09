@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import java.lang.ref.WeakReference
-import java.util.concurrent.CopyOnWriteArrayList
 
 internal data class ActivityEvent(
     val activityName: String,
@@ -35,9 +34,12 @@ internal data class IntentSnapshot(
 
 internal object ActivityTracker : Application.ActivityLifecycleCallbacks {
 
-    private val _events = CopyOnWriteArrayList<ActivityEvent>()
+    // Bounded: this runs for the whole process lifetime, and a copy-on-write list copied itself on
+    // the main thread for every lifecycle callback.
+    private const val MAX_EVENTS = 500
+    private val _events = ArrayDeque<ActivityEvent>()
     val events: List<ActivityEvent>
-        get() = _events.toList()
+        get() = synchronized(_events) { _events.toList() }
 
     /**
      * The Activity currently in the foreground, or null when the app is backgrounded.
@@ -73,13 +75,19 @@ internal object ActivityTracker : Application.ActivityLifecycleCallbacks {
         state: ActivityState,
         includeIntent: Boolean = false,
     ) {
-        _events += ActivityEvent(
+        val event = ActivityEvent(
             activityName = activity::class.java.name,
             timestamp = System.currentTimeMillis(),
             state = state,
-            intentSnapshot = if (includeIntent) activity.intent?.toSnapshot() else null,
+            // An intent from another app (UPI, deeplinks) can carry a Parcelable this process cannot
+            // load. Unparcelling it here threw inside the host's onCreate, so a failure drops the snapshot.
+            intentSnapshot = if (includeIntent) runCatching { activity.intent?.toSnapshot() }.getOrNull() else null,
             taskId = activity.taskId,
         )
+        synchronized(_events) {
+            _events.addLast(event)
+            if (_events.size > MAX_EVENTS) _events.removeFirst()
+        }
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
@@ -122,17 +130,23 @@ internal object ActivityTracker : Application.ActivityLifecycleCallbacks {
     }
 
     fun clear() {
-        _events.clear()
+        synchronized(_events) { _events.clear() }
     }
 }
 
-private fun Intent.toSnapshot(): IntentSnapshot =
-    IntentSnapshot(
+private fun Intent.toSnapshot(): IntentSnapshot {
+    // getExtras() returns a fresh copy on every call, so it is read once.
+    val bundle = extras
+    @Suppress("DEPRECATION")
+    val extraTypes = bundle?.keySet()?.associateWith { key ->
+        runCatching { bundle.get(key)?.let { it::class.java.simpleName } ?: "null" }
+            .getOrDefault("unreadable")
+    } ?: emptyMap()
+    return IntentSnapshot(
         action = action,
         data = dataString,
         categories = categories,
         flags = flags,
-        extras = extras?.keySet()?.associateWith { key ->
-            extras?.get(key)?.let { it::class.java.simpleName } ?: "null"
-        } ?: emptyMap(),
+        extras = extraTypes,
     )
+}

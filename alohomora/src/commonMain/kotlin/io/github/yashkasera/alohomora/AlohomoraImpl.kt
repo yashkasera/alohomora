@@ -36,6 +36,7 @@ import io.github.yashkasera.alohomora.domain.repository.SpanRepository
 import io.github.yashkasera.alohomora.domain.repository.TrafficRepository
 import io.github.yashkasera.alohomora.error.ErrorCapture
 import io.github.yashkasera.alohomora.error.installCrashHandler
+import io.github.yashkasera.alohomora.data.db.AlohomoraDb
 import io.github.yashkasera.alohomora.plugin.CustomScreenPlugin
 import io.github.yashkasera.alohomora.plugin.PluginRegistry
 import io.github.yashkasera.alohomora.replay.ReplayHeaders
@@ -43,6 +44,7 @@ import io.github.yashkasera.alohomora.replay.TrafficReplayHandler
 import io.github.yashkasera.alohomora.replay.TrafficReplayRegistry
 import io.github.yashkasera.alohomora.trace.SpanCaptureRegistry
 import io.github.yashkasera.alohomora.traffic.TrafficNotificationCallback
+import io.github.yashkasera.alohomora.traffic.fittedToRowBudget
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
@@ -51,6 +53,7 @@ import kotlinx.atomicfu.locks.ReentrantLock
 import kotlinx.atomicfu.locks.withLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -59,7 +62,8 @@ import org.koin.core.KoinApplication
 import org.koin.dsl.KoinAppDeclaration
 
 internal object AlohomoraImpl {
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    // IO, not Default: every launch here ends in a Room write, and the first one opens the database.
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val initLock = ReentrantLock()
 
     /**
@@ -204,7 +208,7 @@ internal object AlohomoraImpl {
                 mockedBy = mockedBy,
             )
             try {
-                repo.save(trace)
+                repo.save(trace.fittedToRowBudget())
             } catch (e: Exception) {
                 Logger.d {
                     "[Alohomora] Failed to log API request: ${e.message}"
@@ -217,7 +221,7 @@ internal object AlohomoraImpl {
         scope.launch {
             val repo = koin?.get<TrafficRepository>() ?: return@launch
             try {
-                repo.save(entry)
+                repo.save(entry.fittedToRowBudget())
                 koin?.getOrNull<TrafficNotificationCallback>()?.onTrafficChanged()
             } catch (e: Exception) {
                 Logger.d { "[Alohomora] Failed to log API request: ${e.message}" }
@@ -369,7 +373,10 @@ internal object AlohomoraImpl {
 
     fun startDevToolsServer(port: Int): Boolean {
         return try {
-            val runtime = koin?.get<DevToolsRuntime>() ?: return false
+            val container = koin ?: return false
+            val runtime = container.get<DevToolsRuntime>()
+            // Warmed here so the first client does not wait on the open; off the caller's thread.
+            scope.launch { runCatching { container.get<AlohomoraDb>() } }
             runtime.start(port)
         } catch (e: Throwable) {
             println("[Alohomora] startDevToolsServer failed: ${e.message}")
