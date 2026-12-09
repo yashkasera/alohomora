@@ -184,6 +184,7 @@ fun DashboardContent(
                         icon = Icons.ChartLine,
                         emptyTitle = "No events yet",
                         itemCount = events.size,
+                        newestKey = events.firstOrNull()?.id,
                         modifier = modifier,
                     ) {
                         items(events, key = { event -> event.id to event.time }) { event ->
@@ -210,6 +211,7 @@ fun DashboardContent(
                         icon = Icons.Server,
                         emptyTitle = "No traffic yet",
                         itemCount = traffic.size,
+                        newestKey = traffic.firstOrNull()?.id,
                         modifier = modifier,
                     ) {
                         itemsIndexed(traffic, key = { _, log -> log.id }) { index, log ->
@@ -440,6 +442,7 @@ private fun DashboardListCard(
     icon: ImageVector,
     emptyTitle: String,
     itemCount: Int,
+    newestKey: Any?,
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
@@ -483,7 +486,7 @@ private fun DashboardListCard(
                 EmptyState(icon = icon, title = emptyTitle)
             } else {
                 val listState = rememberLazyListState()
-                FollowNewest(listState, itemCount)
+                FollowNewest(listState, newestKey = newestKey)
                 LazyColumn(
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),

@@ -85,7 +85,7 @@ internal fun TrafficScreen(
             )
         } else {
             val listState = rememberLazyListState()
-            FollowNewest(listState, state.calls.size)
+            FollowNewest(listState, newestKey = state.calls.firstOrNull()?.id)
             LoadMoreNearEnd(listState, onLoadMore = viewModel::loadMore)
             Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                 LazyColumn(
