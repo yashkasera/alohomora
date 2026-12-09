@@ -54,6 +54,7 @@ final enum class io.github.yashkasera.alohomora.ui.components/AlohomoraIconButto
 final enum class io.github.yashkasera.alohomora.ui.components/ConnectionDotState : kotlin/Enum<io.github.yashkasera.alohomora.ui.components/ConnectionDotState> { // io.github.yashkasera.alohomora.ui.components/ConnectionDotState|null[0]
     enum entry Connected // io.github.yashkasera.alohomora.ui.components/ConnectionDotState.Connected|null[0]
     enum entry Disconnected // io.github.yashkasera.alohomora.ui.components/ConnectionDotState.Disconnected|null[0]
+    enum entry Idle // io.github.yashkasera.alohomora.ui.components/ConnectionDotState.Idle|null[0]
     enum entry Reconnecting // io.github.yashkasera.alohomora.ui.components/ConnectionDotState.Reconnecting|null[0]
 
     final val entries // io.github.yashkasera.alohomora.ui.components/ConnectionDotState.entries|#static{}entries[0]
@@ -529,8 +530,6 @@ final object io.github.yashkasera.alohomora.ui.testing/AlohomoraTestTags { // io
     final object Config { // io.github.yashkasera.alohomora.ui.testing/AlohomoraTestTags.Config|null[0]
         final const val BUILD_INFO // io.github.yashkasera.alohomora.ui.testing/AlohomoraTestTags.Config.BUILD_INFO|{}BUILD_INFO[0]
             final fun <get-BUILD_INFO>(): kotlin/String // io.github.yashkasera.alohomora.ui.testing/AlohomoraTestTags.Config.BUILD_INFO.<get-BUILD_INFO>|<get-BUILD_INFO>(){}[0]
-        final const val ENVIRONMENT // io.github.yashkasera.alohomora.ui.testing/AlohomoraTestTags.Config.ENVIRONMENT|{}ENVIRONMENT[0]
-            final fun <get-ENVIRONMENT>(): kotlin/String // io.github.yashkasera.alohomora.ui.testing/AlohomoraTestTags.Config.ENVIRONMENT.<get-ENVIRONMENT>|<get-ENVIRONMENT>(){}[0]
         final const val ROOT // io.github.yashkasera.alohomora.ui.testing/AlohomoraTestTags.Config.ROOT|{}ROOT[0]
             final fun <get-ROOT>(): kotlin/String // io.github.yashkasera.alohomora.ui.testing/AlohomoraTestTags.Config.ROOT.<get-ROOT>|<get-ROOT>(){}[0]
 

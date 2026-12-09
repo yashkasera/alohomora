@@ -442,6 +442,7 @@ public final class io/github/yashkasera/alohomora/ui/components/ConfirmationConf
 public final class io/github/yashkasera/alohomora/ui/components/ConnectionDotState : java/lang/Enum {
 	public static final field Connected Lio/github/yashkasera/alohomora/ui/components/ConnectionDotState;
 	public static final field Disconnected Lio/github/yashkasera/alohomora/ui/components/ConnectionDotState;
+	public static final field Idle Lio/github/yashkasera/alohomora/ui/components/ConnectionDotState;
 	public static final field Reconnecting Lio/github/yashkasera/alohomora/ui/components/ConnectionDotState;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/yashkasera/alohomora/ui/components/ConnectionDotState;
@@ -909,7 +910,6 @@ public final class io/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$C
 public final class io/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$Config {
 	public static final field $stable I
 	public static final field BUILD_INFO Ljava/lang/String;
-	public static final field ENVIRONMENT Ljava/lang/String;
 	public static final field INSTANCE Lio/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$Config;
 	public static final field ROOT Ljava/lang/String;
 	public final fun info (Ljava/lang/String;)Ljava/lang/String;

@@ -202,7 +202,6 @@ object AlohomoraTestTags {
     object Config {
         const val ROOT = "alohomora_config"
         const val BUILD_INFO = "alohomora_config_build_info"
-        const val ENVIRONMENT = "alohomora_config_environment"
 
         /** [label] is the grid cell's label, e.g. `Branch`, `Build Variant`. */
         fun info(label: String) = "alohomora_config_info_$label"

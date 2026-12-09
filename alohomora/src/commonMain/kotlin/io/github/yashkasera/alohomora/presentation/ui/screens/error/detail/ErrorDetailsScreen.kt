@@ -100,7 +100,7 @@ internal fun ErrorDetailsScreen(
             // Cleared or trimmed since the link was opened; this used to spin forever.
             EmptyState(
                 icon = Icons.CircleAlert,
-                title = "Error not found",
+                title = "Error Not Found",
                 subtitle = "It was cleared from this device.",
                 modifier = Modifier.fillMaxSize().padding(padding),
             )

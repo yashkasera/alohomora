@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
@@ -32,6 +33,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yashkasera.alohomora.common.DateUtils
 import io.github.yashkasera.alohomora.data.model.GitHistoryCommit
+import io.github.yashkasera.alohomora.presentation.ui.components.CopyIconButton
+import io.github.yashkasera.alohomora.presentation.ui.components.rememberClipboardCopy
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTopBar
@@ -53,8 +56,10 @@ internal fun GitHistoryScreen(
 ) {
     val viewModel = koinViewModel<GitHistoryViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val clipboardCopy = rememberClipboardCopy()
 
     ConsoleScaffold(
+        snackbarHost = { SnackbarHost(clipboardCopy.snackbarHostState) },
         topBar = {
             AlohomoraTopBar(
                 title = "Git History",
@@ -98,6 +103,7 @@ internal fun GitHistoryScreen(
                         items(state.commits, key = { it.sha }) { commit ->
                             CommitListItem(
                                 commit = commit,
+                                onCopySha = { clipboardCopy.copy(commit.sha) },
                                 modifier = Modifier.testTag(
                                     AlohomoraTestTags.GitHistory.commit(commit.sha),
                                 ),
@@ -115,6 +121,7 @@ internal fun GitHistoryScreen(
 @Composable
 private fun CommitListItem(
     commit: GitHistoryCommit,
+    onCopySha: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val iconTint = MaterialTheme.colorScheme.tertiary
@@ -160,11 +167,18 @@ private fun CommitListItem(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = commit.sha.take(7),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = commit.sha.take(7),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        CopyIconButton(
+                            description = "Copy commit hash",
+                            onClick = onCopySha,
+                            modifier = Modifier.size(MaterialTheme.dimens.icon.standard),
+                        )
+                    }
                     Text(
                         text = commit.author,
                         style = MaterialTheme.typography.labelSmall,
@@ -199,6 +213,7 @@ private fun CommitListItemPreview() {
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
             ) {
                 CommitListItem(
+                    onCopySha = {},
                     commit = GitHistoryCommit(
                         sha = "a1b2c3d4e5f6789",
                         author = "Yash Kasera",
@@ -207,6 +222,7 @@ private fun CommitListItemPreview() {
                     ),
                 )
                 CommitListItem(
+                    onCopySha = {},
                     commit = GitHistoryCommit(
                         sha = "f9e8d7c6b5a4321",
                         author = "Jane Doe",
@@ -225,6 +241,7 @@ private fun CommitListItemLongMessagePreview() {
     AppTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             CommitListItem(
+                    onCopySha = {},
                 commit = GitHistoryCommit(
                     sha = "deadbeef01234567890abcdef",
                     author = "A Very Long Author Name That Should Truncate Gracefully",
