@@ -336,7 +336,8 @@ internal fun <A, B, C, T> T.guardLetCompose(
     return
 }
 
-private const val INLINE_PARSE_CHARS = 64_000
+// A 27 KB body parsed inline held the first frame for over a second on a phone; past this it parses off-thread.
+private const val INLINE_PARSE_CHARS = 8_000
 
 private class ParsedJson(val source: String, val element: JsonElement?, val tree: JsonTree?) {
     companion object {

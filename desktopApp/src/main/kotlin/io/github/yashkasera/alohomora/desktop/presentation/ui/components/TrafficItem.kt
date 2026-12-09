@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.yashkasera.alohomora.common.DateUtils
+import io.github.yashkasera.alohomora.common.formatByteCount
+import io.github.yashkasera.alohomora.common.formatDuration
 import io.github.yashkasera.alohomora.common.TrafficEntry
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCardDefaults
@@ -117,7 +119,12 @@ fun TrafficItem(
                         modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                     )
                     Text(
-                        text = call.status?.toString() ?: "…",
+                        // Three characters fit the badge; "-1" read as a status code.
+                        text = when (call.status) {
+                            null -> "…"
+                            TrafficEntry.STATUS_NO_RESPONSE -> "ERR"
+                            else -> call.status.toString()
+                        },
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -136,7 +143,7 @@ fun TrafficItem(
                     ) {
                         MethodBadge(call.method.orEmpty())
                         Text(
-                            text = DateUtils.format(call.time ?: 0, DateUtils.Format.HH_MM_SS_2MS),
+                            text = DateUtils.format(call.time ?: 0, DateUtils.Format.HH_MM_SS_3MS),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -144,7 +151,10 @@ fun TrafficItem(
 
                     if (!call.isMocked()) {
                         Text(
-                            text = "${call.duration}ms",
+                            text = listOfNotNull(
+                                formatDuration(call.duration).takeIf { !call.isPending() },
+                                call.responseSize?.takeIf { it >= 0 }?.let(::formatByteCount),
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.tertiary,
                         )

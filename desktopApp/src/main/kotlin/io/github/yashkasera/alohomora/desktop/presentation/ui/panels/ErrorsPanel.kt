@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -184,7 +183,7 @@ private fun ErrorRow(
     )
     AlohomoraCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialShapes.Cookie9Sided.toShape(),
+        shape = MaterialTheme.shapes.large,
         colors = AlohomoraCardDefaults.colors(containerColor = viewedColors.containerColor.value),
         onClick = onClick,
     ) {
@@ -203,7 +202,7 @@ private fun ErrorRow(
                     .size(MaterialTheme.dimens.icon.xl)
                     .background(
                         color = MaterialTheme.colorScheme.errorContainer,
-                        shape = CircleShape,
+                        shape = MaterialShapes.Cookie9Sided.toShape(),
                     ),
                 contentAlignment = Alignment.Center,
             ) {

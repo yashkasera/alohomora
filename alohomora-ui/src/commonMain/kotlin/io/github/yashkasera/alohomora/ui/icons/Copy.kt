@@ -20,65 +20,37 @@ val Icons.Copy: ImageVector
             viewportWidth = 24f,
             viewportHeight = 24f,
         ).apply {
+            // <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
             path(
                 stroke = SolidColor(Color.Black),
                 strokeLineWidth = 2f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(8f, 4f)
-                horizontalLineToRelative(8f)
-                arcToRelative(2f, 2f, 0f,
-                    isMoreThanHalf = false,
-                    isPositiveArc = true,
-                    dx1 = 2f,
-                    dy1 = 2f
-                )
-                verticalLineToRelative(12f)
-                arcToRelative(2f, 2f, 0f,
-                    isMoreThanHalf = false,
-                    isPositiveArc = true,
-                    dx1 = -2f,
-                    dy1 = 2f
-                )
-                horizontalLineToRelative(-8f)
-                arcToRelative(2f, 2f, 0f,
-                    isMoreThanHalf = false,
-                    isPositiveArc = true,
-                    dx1 = -2f,
-                    dy1 = -2f
-                )
-                verticalLineToRelative(-12f)
-                arcToRelative(2f, 2f, 0f,
-                    isMoreThanHalf = false,
-                    isPositiveArc = true,
-                    dx1 = 2f,
-                    dy1 = -2f
-                )
+                moveTo(10f, 8f)
+                horizontalLineTo(20f)
+                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, dx1 = 2f, dy1 = 2f)
+                verticalLineTo(20f)
+                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, dx1 = -2f, dy1 = 2f)
+                horizontalLineTo(10f)
+                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, dx1 = -2f, dy1 = -2f)
+                verticalLineTo(10f)
+                arcToRelative(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, dx1 = 2f, dy1 = -2f)
                 close()
             }
+            // <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
             path(
                 stroke = SolidColor(Color.Black),
                 strokeLineWidth = 2f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(16f, 20f)
-                horizontalLineToRelative(2f)
-                arcToRelative(2f, 2f, 0f,
-                    isMoreThanHalf = false,
-                    isPositiveArc = false,
-                    dx1 = 2f,
-                    dy1 = -2f
-                )
-                verticalLineToRelative(-12f)
-                arcToRelative(2f, 2f, 0f,
-                    isMoreThanHalf = false,
-                    isPositiveArc = false,
-                    dx1 = -2f,
-                    dy1 = -2f
-                )
-                horizontalLineToRelative(-2f)
+                moveTo(4f, 16f)
+                curveToRelative(-1.1f, 0f, -2f, -0.9f, -2f, -2f)
+                verticalLineTo(4f)
+                curveToRelative(0f, -1.1f, 0.9f, -2f, 2f, -2f)
+                horizontalLineToRelative(10f)
+                curveToRelative(1.1f, 0f, 2f, 0.9f, 2f, 2f)
             }
         }.build()
 

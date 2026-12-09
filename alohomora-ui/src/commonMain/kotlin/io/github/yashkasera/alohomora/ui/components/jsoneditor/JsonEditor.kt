@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -79,6 +80,69 @@ fun JsonEditor(
             MaterialTheme.colorScheme.outlineVariant
         }
 
+        val dividerColor = MaterialTheme.colorScheme.outlineVariant
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.text.isNotBlank()) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (state.isValidJson) {
+                        Icon(
+                            Icons.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.width(14.dp),
+                        )
+                        Text(
+                            modifier = Modifier.weight(1f),
+                            text = "Valid JSON",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else {
+                        Icon(
+                            Icons.CircleAlert,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.width(14.dp),
+                        )
+                        Text(
+                            modifier = Modifier.weight(1f),
+                            text = state.validationError ?: "Invalid JSON",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 3,
+                        )
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+
+            if (!readOnly) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xs),
+                ) {
+                    AlohomoraTextButton(
+                        text = "Format",
+                        onClick = { state.format() },
+                        enabled = state.isValidJson,
+                    )
+                    AlohomoraTextButton(
+                        text = "Minify",
+                        onClick = { state.minify() },
+                        enabled = state.isValidJson,
+                    )
+                }
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -86,7 +150,13 @@ fun JsonEditor(
                 .defaultMinSize(minHeight = minHeightDp)
                 .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .border(1.dp, borderColor, MaterialTheme.shapes.small),
+                .border(1.dp, borderColor, MaterialTheme.shapes.small)
+                // On the box, not the gutter: the gutter is only as tall as its lines, so a divider
+                // drawn there stopped short of an editor stretched by weight.
+                .drawBehind {
+                    val x = GutterWidth.toPx() - 0.5f
+                    drawLine(dividerColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                },
         ) {
             Row(
                 modifier = Modifier
@@ -95,20 +165,11 @@ fun JsonEditor(
                     .verticalScroll(scrollState),
             ) {
                 val lineCount = state.lineCount
-                val dividerColor = MaterialTheme.colorScheme.outlineVariant
                 Box(
                     modifier = Modifier
-                        .width(36.dp)
+                        .width(GutterWidth)
                         .defaultMinSize(minHeight = minHeightDp)
-                        .padding(vertical = MaterialTheme.dimens.margin.sm)
-                        .drawBehind {
-                            drawLine(
-                                color = dividerColor,
-                                start = Offset(size.width - 0.5f, 0f),
-                                end = Offset(size.width - 0.5f, size.height),
-                                strokeWidth = 1f,
-                            )
-                        },
+                        .padding(vertical = MaterialTheme.dimens.margin.sm),
                     contentAlignment = Alignment.TopEnd,
                 ) {
                     Column(
@@ -190,65 +251,7 @@ fun JsonEditor(
                 )
             }
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (state.text.isNotBlank()) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (state.isValidJson) {
-                        Icon(
-                            Icons.Check,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.width(14.dp),
-                        )
-                        Text(
-                            modifier = Modifier.weight(1f),
-                            text = "Valid JSON",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    } else {
-                        Icon(
-                            Icons.CircleAlert,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.width(14.dp),
-                        )
-                        Text(
-                            modifier = Modifier.weight(1f),
-                            text = state.validationError ?: "Invalid JSON",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
-                            maxLines = 3,
-                        )
-                    }
-                }
-            }
-
-            if (!readOnly) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xs),
-                ) {
-                    AlohomoraTextButton(
-                        text = "Format",
-                        onClick = { state.format() },
-                        enabled = state.isValidJson,
-                    )
-                    AlohomoraTextButton(
-                        text = "Minify",
-                        onClick = { state.minify() },
-                        enabled = state.isValidJson,
-                    )
-                }
-            }
-        }
     }
 }
+
+private val GutterWidth = 36.dp

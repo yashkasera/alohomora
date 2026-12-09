@@ -80,6 +80,7 @@ kotlin {
 
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
+            implementation(libs.compose.ui.backhandler)
             implementation(libs.compose.resources)
             implementation(libs.compose.ui.tooling.preview)
             implementation(libs.compose.material3)

@@ -35,7 +35,7 @@ internal interface TrafficDao {
     @Update(onConflict = OnConflictStrategy.REPLACE)
     suspend fun update(item: TrafficEntry): Int
 
-    @Query("SELECT id, status, host, path, `query`, method, duration, time, isViewed, replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy FROM TrafficEntry WHERE path LIKE '%' || :query || '%' AND method LIKE '%' || :method || '%' ORDER BY time DESC LIMIT :pageSize OFFSET :page * :pageSize")
+    @Query("SELECT id, status, host, path, `query`, method, duration, time, isViewed, replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy, responseSize FROM TrafficEntry WHERE path LIKE '%' || :query || '%' AND method LIKE '%' || :method || '%' ORDER BY time DESC LIMIT :pageSize OFFSET :page * :pageSize")
     fun list(query: String?, method: String?, page: Int, pageSize: Int): Flow<List<TrafficEntry>>
 
     /**
@@ -50,7 +50,7 @@ internal interface TrafficDao {
 
     @Query(
         "SELECT id, status, url, method, host, path, `query`, duration, time, isViewed," +
-            " replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy" +
+            " replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy, responseSize" +
             " FROM TrafficEntry ORDER BY time DESC LIMIT :limit",
     )
     suspend fun getLatestSummaries(limit: Int): List<TrafficEntry>
@@ -70,7 +70,7 @@ internal interface TrafficDao {
 
     @Query(
         "SELECT id, status, url, method, host, path, `query`, duration, time, isViewed," +
-            " replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy" +
+            " replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy, responseSize" +
             " FROM TrafficEntry" +
             " WHERE isViewed = 0 AND $FAILED_SQL" +
             " ORDER BY time DESC LIMIT :limit",

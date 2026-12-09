@@ -1,5 +1,12 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.traffic.replay
 
+import io.github.yashkasera.alohomora.replay.replayDroppedHeaderNames
+import io.github.yashkasera.alohomora.ui.components.AlohomoraFilterChip
+import io.github.yashkasera.alohomora.ui.components.AlohomoraAlertDialog
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -116,9 +123,43 @@ internal fun ReplayScreen(
         }
     }
 
+    // Snapshotted once the source loads; any later difference is an edit the user would lose.
+    val loaded = remember(state.sourceTrace?.id, state.isLoading) {
+        listOf(state.method, state.url, state.headers, state.body)
+    }
+    val edited = !state.isLoading && !state.replaySent &&
+        listOf(state.method, state.url, state.headers, state.body) != loaded
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val requestBack = { if (edited) confirmDiscard = true else onBackClick() }
+
+    // Deprecated for navigationevent-compose, which ships no iOS artifact at the version Navigation pulls in.
+    @Suppress("DEPRECATION")
+    @OptIn(ExperimentalComposeUiApi::class)
+    BackHandler(enabled = edited) { confirmDiscard = true }
+
+    if (confirmDiscard) {
+        AlohomoraAlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = "Discard edits?",
+            content = { Text("Your changes to this request will be lost.") },
+            confirmButton = {
+                AlohomoraTextButton(
+                    text = "Discard",
+                    onClick = {
+                        confirmDiscard = false
+                        onBackClick()
+                    },
+                )
+            },
+            dismissButton = {
+                AlohomoraTextButton(text = "Keep editing", onClick = { confirmDiscard = false })
+            },
+        )
+    }
+
     ReplayScreenContent(
         state = state,
-        onBackClick = onBackClick,
+        onBackClick = requestBack,
         onMethodChange = viewModel::updateMethod,
         onUrlChange = viewModel::updateUrl,
         onHeadersChange = viewModel::updateHeaders,
@@ -325,7 +366,10 @@ private fun EditorContent(
     onBodyChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isJsonContent = state.contentType.orEmpty().contains("json", ignoreCase = true)
+    val trimmedBody = state.body.trimStart()
+    // A GET has no body and so no content type; JSON is still what the user will most likely type.
+    val isJsonContent = state.contentType.orEmpty().contains("json", ignoreCase = true) ||
+        trimmedBody.isEmpty() || trimmedBody.startsWith("{") || trimmedBody.startsWith("[")
     var bodyMode by remember { mutableStateOf(if (isJsonContent) BodyMode.JSON else BodyMode.TEXT) }
     // Without onTextChange, edits made in JSON mode never reached the view model and Send replayed
     // the original body.
@@ -380,15 +424,11 @@ private fun EditorContent(
                     )
                 }
 
-                AlohomoraTextField(
-                    value = state.method,
-                    onValueChange = onMethodChange,
-                    label = "Method",
-                    singleLine = true,
+                MethodPicker(
+                    method = state.method,
                     enabled = !state.isReplaying,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag(AlohomoraTestTags.ReplaySheet.METHOD),
+                    onMethodChange = onMethodChange,
+                    modifier = Modifier.testTag(AlohomoraTestTags.ReplaySheet.METHOD),
                 )
                 AlohomoraTextField(
                     value = state.url,
@@ -410,6 +450,14 @@ private fun EditorContent(
             enabled = !state.isReplaying,
             onHeadersChange = onHeadersChange,
         )
+        val dropped = remember(state.sourceTrace) { state.sourceTrace?.replayDroppedHeaderNames().orEmpty() }
+        if (dropped.isNotEmpty()) {
+            Text(
+                text = "Not carried over: ${dropped.joinToString()}. The app's own client adds these when it sends.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         // The captured content type, not the edited header: the boundary that matters is the one
         // the body's bytes were written with.
         if (BinaryBodyPreview.hasMultipartBoundary(state.contentType)) {
@@ -472,12 +520,12 @@ private fun EditorContent(
                 BodyMode.JSON -> JsonEditor(
                     state = jsonBodyState,
                     readOnly = state.isReplaying,
-                    minLines = 8,
-                    // Grows with content so the single outer scroll owns scrolling — no fixed box
-                    // trapping a second scroll inside the page.
+                    // The editor box sizes by weight, which is zero inside this unbounded scroll, so
+                    // this min height is the only height it gets: about 14 lines plus the toolbar.
+                    minLines = 14,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 240.dp)
+                        .heightIn(min = 320.dp)
                         .testTag(AlohomoraTestTags.ReplaySheet.BODY),
                 )
 
@@ -532,6 +580,36 @@ private fun EditorContent(
 
         // The bottomBar reserves its own height, so only a modest trailing gap is needed.
         Spacer(Modifier.height(MaterialTheme.dimens.margin.lg))
+    }
+}
+
+private val ReplayMethods = listOf("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
+
+@Composable
+private fun MethodPicker(
+    method: String,
+    enabled: Boolean,
+    onMethodChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xs)) {
+        Text(
+            text = "Method",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        // A captured method outside the list (e.g. a custom verb) stays selectable.
+        val options = (ReplayMethods + method.uppercase()).filter { it.isNotBlank() }.distinct()
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm)) {
+            items(options) { option ->
+                AlohomoraFilterChip(
+                    label = option,
+                    selected = option.equals(method, ignoreCase = true),
+                    enabled = enabled,
+                    onClick = { onMethodChange(option) },
+                )
+            }
+        }
     }
 }
 
@@ -716,28 +794,32 @@ private fun HeaderRowEditor(
             }
         }
         val fieldAlpha = if (row.included) 1f else 0.5f
-        AlohomoraTextField(
-            value = row.name,
-            onValueChange = onNameChange,
-            placeholder = "Header",
-            singleLine = true,
-            enabled = enabled,
-            modifier = Modifier
-                .weight(0.42f)
-                .alpha(fieldAlpha)
-                .testTag(AlohomoraTestTags.ReplaySheet.headerName(row.key)),
-        )
-        AlohomoraTextField(
-            value = row.value,
-            onValueChange = onValueChange,
-            placeholder = "value",
-            singleLine = true,
-            enabled = enabled,
-            modifier = Modifier
-                .weight(0.58f)
-                .alpha(fieldAlpha)
-                .testTag(AlohomoraTestTags.ReplaySheet.headerValue(row.key)),
-        )
+        // Stacked: side by side on a phone, each field was too narrow to read a real header.
+        Column(
+            modifier = Modifier.weight(1f).alpha(fieldAlpha),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xs),
+        ) {
+            AlohomoraTextField(
+                value = row.name,
+                onValueChange = onNameChange,
+                placeholder = "Header",
+                singleLine = true,
+                enabled = enabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(AlohomoraTestTags.ReplaySheet.headerName(row.key)),
+            )
+            AlohomoraTextField(
+                value = row.value,
+                onValueChange = onValueChange,
+                placeholder = "value",
+                singleLine = false,
+                enabled = enabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(AlohomoraTestTags.ReplaySheet.headerValue(row.key)),
+            )
+        }
         AlohomoraIconButton(
             onClick = onRemove,
             enabled = enabled,
