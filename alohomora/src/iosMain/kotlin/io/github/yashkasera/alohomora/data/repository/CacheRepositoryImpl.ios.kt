@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import platform.Foundation.NSBundle
 import platform.Foundation.NSUserDefaults
 
 /**
@@ -68,7 +69,7 @@ internal class CacheRepositoryImpl : CacheRepository {
     }
 
     private fun getEntryCount(): Int {
-        return defaults.dictionaryRepresentation().keys.count { !isInternalKey(it.toString()) }
+        return appDefaults().keys.count { !isInternalKey(it.toString()) }
     }
 
     override suspend fun updateEntry(
@@ -108,6 +109,14 @@ internal class CacheRepositoryImpl : CacheRepository {
             }
         }
 
+    // dictionaryRepresentation() also merges NSGlobalDomain (AppleLanguages, AKLastLocale, ...),
+    // which buried the app's own keys. A test binary has no bundle id, so it falls back to that.
+    private fun appDefaults(): Map<Any?, *> {
+        val bundleId = NSBundle.mainBundle.bundleIdentifier
+            ?: return defaults.dictionaryRepresentation()
+        return defaults.persistentDomainForName(bundleId) ?: emptyMap<Any?, Any?>()
+    }
+
     private fun invalidateCache() {
         cachedPreferences = emptyList()
     }
@@ -122,7 +131,7 @@ internal class CacheRepositoryImpl : CacheRepository {
 
     private suspend fun scanAllPreferences(): List<CacheEntry> = withContext(Dispatchers.Default) {
         val entries = mutableListOf<CacheEntry>()
-        val dict = defaults.dictionaryRepresentation()
+        val dict = appDefaults()
 
         dict.forEach { (key, value) ->
             val keyString = key.toString()
