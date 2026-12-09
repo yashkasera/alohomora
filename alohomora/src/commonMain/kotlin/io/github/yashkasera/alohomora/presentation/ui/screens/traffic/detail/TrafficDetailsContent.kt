@@ -379,12 +379,14 @@ private fun ResponseTab(
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    AlohomoraHeaderList(headers = headers, onCopyHeader = onCopy)
+                    Column {
+                        AlohomoraHeaderList(headers = headers, onCopyHeader = onCopy)
+                        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+                    }
                 }
-                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
             }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.dimens.margin.xs),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SectionHeader(title = "RESPONSE BODY", modifier = Modifier.weight(1f))
