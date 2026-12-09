@@ -90,7 +90,7 @@ fun registerAlohomoraTools(
     server.addTool(
         "list_traffic",
         "List captured network requests (newest first) as compact summaries. Filters: status (exact code), " +
-            "method, host, failedOnly (non-2xx only), limit. Use get_traffic for full bodies and headers.",
+            "method, host, failedOnly (4xx/5xx or no response), limit. Use get_traffic for full bodies and headers.",
         buildSchema {
             put("deviceId", stringProp("Target device; optional when only one is connected."))
             put("status", intProp("Only entries with this exact HTTP status code."))
@@ -99,7 +99,7 @@ fun registerAlohomoraTools(
                 "host",
                 stringProp("Only entries whose host contains this string (case-insensitive)."),
             )
-            put("failedOnly", boolProp("When true, only non-2xx entries."))
+            put("failedOnly", boolProp("When true, only 4xx/5xx entries and requests that got no response."))
             put("limit", intProp("Max entries to return (default $DEFAULT_LIST_LIMIT)."))
         },
     ) { request ->
@@ -466,7 +466,7 @@ internal object AlohomoraMcpToolData {
             .filter { status == null || it.status == status }
             .filter { method == null || it.method.equals(method, ignoreCase = true) }
             .filter { host == null || it.host?.contains(host, ignoreCase = true) == true }
-            .filter { !failedOnly || !it.isSuccessful() }
+            .filter { !failedOnly || it.isFailed() }
             .take(limit.coerceAtLeast(0))
             .toList()
         return buildJsonArray { entries.forEach { add(it.toSummaryJson()) } }

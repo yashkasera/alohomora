@@ -53,6 +53,7 @@ import io.github.yashkasera.alohomora.ui.icons.ArrowLeft
 import io.github.yashkasera.alohomora.ui.icons.ArrowLeftRight
 import io.github.yashkasera.alohomora.ui.icons.Check
 import io.github.yashkasera.alohomora.ui.icons.CircleAlert
+import io.github.yashkasera.alohomora.ui.icons.Clock
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.icons.Trash
 import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags
@@ -206,10 +207,11 @@ private fun TrafficItem(call: TrafficEntry, modifier: Modifier = Modifier, onCli
                 modifier = Modifier.fillMaxHeight(),
                 shape = MaterialTheme.shapes.medium,
                 colors = AlohomoraCardDefaults.colors(
-                    containerColor = if (call.isSuccessful())
-                        MaterialTheme.alohomoraColors.successContainer
-                    else
-                        MaterialTheme.colorScheme.errorContainer,
+                    containerColor = when {
+                        call.isFailed() -> MaterialTheme.colorScheme.errorContainer
+                        call.isPending() -> MaterialTheme.colorScheme.surfaceContainerHighest
+                        else -> MaterialTheme.alohomoraColors.successContainer
+                    },
                 ),
             ) {
                 Column(
@@ -223,14 +225,16 @@ private fun TrafficItem(call: TrafficEntry, modifier: Modifier = Modifier, onCli
                     ),
                 ) {
                     Icon(
-                        imageVector = if (call.isSuccessful())
-                            Icons.Check
-                        else Icons.CircleAlert,
+                        imageVector = when {
+                            call.isFailed() -> Icons.CircleAlert
+                            call.isPending() -> Icons.Clock
+                            else -> Icons.Check
+                        },
                         contentDescription = null,
                         modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                     )
                     Text(
-                        text = call.status?.toString() ?: "???",
+                        text = call.status?.toString() ?: "…",
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
