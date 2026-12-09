@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.traces.detail
 
+import androidx.compose.material3.SnackbarHost
 import io.github.yashkasera.alohomora.common.countLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -39,23 +40,27 @@ import io.github.yashkasera.alohomora.common.startEpochMillis
 import io.github.yashkasera.alohomora.common.trace.TraceSummary
 import io.github.yashkasera.alohomora.common.trace.formatDuration
 import io.github.yashkasera.alohomora.common.trace.selfTimeNanos
+import io.github.yashkasera.alohomora.presentation.ui.components.CopyIconButton
+import io.github.yashkasera.alohomora.presentation.ui.components.rememberClipboardCopy
 import io.github.yashkasera.alohomora.ui.components.AlohomoraBottomSheetModal
 import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilterChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraHorizontalDivider
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
+import io.github.yashkasera.alohomora.ui.components.AlohomoraTextButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTopBar
 import io.github.yashkasera.alohomora.ui.components.fabClearanceItem
 import io.github.yashkasera.alohomora.ui.components.waterfall.TraceWaterfall
 import io.github.yashkasera.alohomora.ui.icons.ArrowLeft
-import io.github.yashkasera.alohomora.ui.icons.ChartLine
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.icons.Waypoints
 import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
 import io.github.yashkasera.alohomora.ui.theme.alohomoraColors
 import io.github.yashkasera.alohomora.ui.theme.dimens
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -101,24 +106,13 @@ internal fun TraceDetailsScreen(
                     }
                 },
                 actions = {
-                    AlohomoraIconButton(
+                    // Words, not a chart icon: the two modes are both waterfalls, and the icon gave
+                    // no hint which one it switched to.
+                    AlohomoraTextButton(
+                        text = if (state.showWaterfall) "List" else "Timeline",
                         onClick = viewModel::toggleWaterfall,
                         modifier = Modifier.testTag(AlohomoraTestTags.TraceDetails.VIEW_TOGGLE),
-                    ) {
-                        Icon(
-                            Icons.ChartLine,
-                            contentDescription = if (state.showWaterfall) {
-                                "Show span list"
-                            } else {
-                                "Show waterfall"
-                            },
-                            tint = if (state.showWaterfall) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                        )
-                    }
+                    )
                 },
             )
         },
@@ -138,6 +132,7 @@ internal fun TraceDetailsScreen(
             } else {
                 SpanListAxis(window = state.window)
                 AlohomoraHorizontalDivider()
+                val anyExpandable = state.rows.any { it.hasChildren }
                 Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = lazyListState,
@@ -152,6 +147,7 @@ internal fun TraceDetailsScreen(
                                 isSelected = row.span.spanId == state.selectedSpanId,
                                 onToggleCollapse = { viewModel.toggleCollapse(row.span.spanId) },
                                 onSelect = { viewModel.selectSpan(row.span.spanId) },
+                                reserveToggle = anyExpandable,
                             )
                             AlohomoraHorizontalDivider()
                         }
@@ -287,94 +283,101 @@ private fun SpanDetailSheet(span: Span, children: List<Span>, traceStartNanos: L
         MaterialTheme.colorScheme.error
     else
         MaterialTheme.colorScheme.tertiary
+    val clipboardCopy = rememberClipboardCopy()
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(AlohomoraTestTags.TraceDetails.SPAN_SHEET)
-            .verticalScroll(rememberScrollState())
-            .padding(MaterialTheme.dimens.margin.lg),
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
-            verticalAlignment = Alignment.CenterVertically,
+    Box {
+        // The sheet already pads its sides; a second horizontal inset made this one narrower than the rest.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(AlohomoraTestTags.TraceDetails.SPAN_SHEET)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = MaterialTheme.dimens.margin.lg),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(MaterialTheme.dimens.icon.xl)
-                    .background(iconTint.copy(alpha = 0.12f), CircleShape),
-                contentAlignment = Alignment.Center,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Waypoints,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(MaterialTheme.dimens.icon.lg),
+                Box(
+                    modifier = Modifier
+                        .size(MaterialTheme.dimens.icon.xl)
+                        .background(iconTint.copy(alpha = 0.12f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Waypoints,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(MaterialTheme.dimens.icon.lg),
+                    )
+                }
+                Text(
+                    text = span.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            Text(
-                text = span.name,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f),
+            SheetRow("Kind", span.kind)
+            SheetRow("Status", span.statusCode + (span.statusDescription?.let { " · $it" } ?: ""))
+            SheetRow("Start", "+${formatDuration(span.startEpochNanos - traceStartNanos)}")
+            SheetRow(
+                "Wall clock",
+                DateUtils.format(span.startEpochMillis(), DateUtils.Format.HH_MM_SS_3MS),
             )
-        }
-        SheetRow("Kind", span.kind)
-        SheetRow("Status", span.statusCode + (span.statusDescription?.let { " · $it" } ?: ""))
-        SheetRow("Start", "+${formatDuration(span.startEpochNanos - traceStartNanos)}")
-        SheetRow(
-            "Wall clock",
-            DateUtils.format(span.startEpochMillis(), DateUtils.Format.HH_MM_SS_3MS),
-        )
-        SheetRow("Duration", formatDuration(span.durationNanos()))
-        // The same derived figure the desktop shows: separates a slow dependency from a slow parent.
-        SheetRow("Self time", formatDuration(selfTimeNanos(span, children)))
-        SheetRow("Span id", span.spanId)
-        SheetRow("Parent", span.parentSpanId ?: "— (root)")
-        span.scopeName?.let { SheetRow("Scope", it) }
+            SheetRow("Duration", formatDuration(span.durationNanos()))
+            // The same derived figure the desktop shows: separates a slow dependency from a slow parent.
+            SheetRow("Self time", formatDuration(selfTimeNanos(span, children)))
+            SheetRow("Trace id", span.traceId, onCopy = { clipboardCopy.copy(span.traceId) })
+            SheetRow("Span id", span.spanId, onCopy = { clipboardCopy.copy(span.spanId) })
+            SheetRow("Parent", span.parentSpanId ?: "— (root)")
+            span.scopeName?.let { SheetRow("Scope", it) }
 
-        span.attributes?.let { attributes ->
-            AlohomoraHorizontalDivider()
-            Text(
-                text = "Attributes",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.tertiary,
-            )
-            Text(
-                text = attributes.toString(),
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-
-        if (span.events.isNotEmpty()) {
-            AlohomoraHorizontalDivider()
-            Text(
-                text = "Events",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.tertiary,
-            )
-            span.events.forEach { event ->
-                SheetRow(
-                    event.name,
-                    "+${formatDuration(event.epochNanos - traceStartNanos)}",
+            span.attributes?.let { attributes ->
+                AlohomoraHorizontalDivider()
+                Text(
+                    text = "Attributes",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
                 )
-                event.attributes?.forEach { (key, value) ->
-                    Text(
-                        text = "  $key = $value",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                // Rows like the fields above; raw JSON only for an adapter that sent a non-object.
+                (attributes as? JsonObject)?.forEach { (key, value) ->
+                    SheetRow(key, (value as? JsonPrimitive)?.contentOrNull ?: value.toString())
+                } ?: Text(text = attributes.toString(), style = MaterialTheme.typography.bodySmall)
+            }
+
+            if (span.events.isNotEmpty()) {
+                AlohomoraHorizontalDivider()
+                Text(
+                    text = "Events",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+                span.events.forEach { event ->
+                    SheetRow(
+                        event.name,
+                        "+${formatDuration(event.epochNanos - traceStartNanos)}",
                     )
+                    event.attributes?.forEach { (key, value) ->
+                        Text(
+                            text = "  $key = $value",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
+        SnackbarHost(clipboardCopy.snackbarHostState, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 @Composable
-private fun SheetRow(label: String, value: String) {
+private fun SheetRow(label: String, value: String, onCopy: (() -> Unit)? = null) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
@@ -386,6 +389,7 @@ private fun SheetRow(label: String, value: String) {
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(start = MaterialTheme.dimens.margin.md),
         )
+        onCopy?.let { CopyIconButton(description = "Copy $label", onClick = it) }
     }
 }
 
