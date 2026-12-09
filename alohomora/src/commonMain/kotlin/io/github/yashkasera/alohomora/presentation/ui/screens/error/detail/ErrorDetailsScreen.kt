@@ -32,6 +32,7 @@ import io.github.yashkasera.alohomora.ui.components.AlohomoraCircularProgressInd
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCodeBlock
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTopBar
+import io.github.yashkasera.alohomora.ui.components.EmptyState
 import io.github.yashkasera.alohomora.ui.icons.ArrowLeft
 import io.github.yashkasera.alohomora.ui.icons.CircleAlert
 import io.github.yashkasera.alohomora.ui.icons.Copy
@@ -82,7 +83,7 @@ internal fun ErrorDetailsScreen(
                         ) {
                             Icon(
                                 Icons.Copy,
-                                contentDescription = null,
+                                contentDescription = "Copy error",
                             )
                         }
                     }
@@ -90,7 +91,15 @@ internal fun ErrorDetailsScreen(
             )
         },
     ) { padding ->
-        if (state.isLoading || state.error == null) {
+        if (!state.isLoading && state.error == null) {
+            // Cleared or trimmed since the link was opened; this used to spin forever.
+            EmptyState(
+                icon = Icons.CircleAlert,
+                title = "Error not found",
+                subtitle = "It was cleared from this device.",
+                modifier = Modifier.fillMaxSize().padding(padding),
+            )
+        } else if (state.isLoading) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

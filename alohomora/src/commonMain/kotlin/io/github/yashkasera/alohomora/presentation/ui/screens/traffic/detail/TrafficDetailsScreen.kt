@@ -61,12 +61,30 @@ internal fun TrafficDetailsScreen(
     val clipboardCopy = rememberClipboardCopy()
 
     if (trafficEntry == null) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = if (state.isLoading) "Loading…" else "Traffic not found.",
-                color = if (state.isLoading) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                modifier = Modifier.align(Alignment.Center),
-            )
+        // Inside the normal chrome: reached from the notification after a clear, the bare text had
+        // no way back.
+        Scaffold(
+            topBar = {
+                AlohomoraTopBar(
+                    title = "Traffic",
+                    navigationIcon = {
+                        AlohomoraIconButton(
+                            onClick = onBackClick,
+                            modifier = Modifier.testTag(AlohomoraTestTags.Chrome.BACK),
+                        ) {
+                            Icon(imageVector = Icons.ArrowLeft, contentDescription = "back")
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                Text(
+                    text = if (state.isLoading) "Loading…" else "This request was cleared from this device.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
         }
         return
     }

@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yashkasera.alohomora.common.DateUtils
 import io.github.yashkasera.alohomora.common.trace.TraceSummary
 import io.github.yashkasera.alohomora.common.trace.formatDuration
+import io.github.yashkasera.alohomora.presentation.ui.components.ClearAllAction
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCardDefaults
 import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
@@ -45,7 +46,6 @@ import io.github.yashkasera.alohomora.ui.components.fabClearanceItem
 import io.github.yashkasera.alohomora.ui.components.rememberViewedStateColors
 import io.github.yashkasera.alohomora.ui.icons.ArrowLeft
 import io.github.yashkasera.alohomora.ui.icons.Icons
-import io.github.yashkasera.alohomora.ui.icons.Trash
 import io.github.yashkasera.alohomora.ui.icons.Waypoints
 import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
@@ -75,16 +75,11 @@ internal fun TracesScreen(
                     }
                 },
                 actions = {
-                    AlohomoraIconButton(
-                        onClick = { viewModel.clearAllTraces() },
-                        modifier = Modifier.testTag(AlohomoraTestTags.Chrome.CLEAR_ALL),
-                    ) {
-                        Icon(
-                            Icons.Trash,
-                            contentDescription = "Clear all traces",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    ClearAllAction(
+                        noun = "traces",
+                        hasItems = state.traces.isNotEmpty(),
+                        onConfirm = { viewModel.clearAllTraces() },
+                    )
                 },
             )
         },
@@ -293,7 +288,7 @@ private fun TraceRowItemPendingPreview() {
         Surface(color = MaterialTheme.colorScheme.background) {
             TraceRowItem(
                 trace = TraceSummary(
-                    traceId = "11111111111111111111111111111111",
+                    traceId = "pending-preview-trace",
                     rootSpanName = null,
                     startMillis = 1724234600000L,
                     durationNanos = 0L,

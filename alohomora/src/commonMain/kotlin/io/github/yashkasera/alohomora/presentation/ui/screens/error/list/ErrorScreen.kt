@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yashkasera.alohomora.common.DateUtils
 import io.github.yashkasera.alohomora.common.Error
 import io.github.yashkasera.alohomora.common.exceptionTypeName
+import io.github.yashkasera.alohomora.presentation.ui.components.ClearAllAction
 import io.github.yashkasera.alohomora.presentation.ui.components.LoadMoreNearEnd
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCardDefaults
@@ -47,7 +48,6 @@ import io.github.yashkasera.alohomora.ui.components.rememberViewedStateColors
 import io.github.yashkasera.alohomora.ui.icons.AlertTriangle
 import io.github.yashkasera.alohomora.ui.icons.ArrowLeft
 import io.github.yashkasera.alohomora.ui.icons.Icons
-import io.github.yashkasera.alohomora.ui.icons.Trash
 import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
 import io.github.yashkasera.alohomora.ui.theme.dimens
@@ -75,16 +75,11 @@ internal fun ErrorScreen(
                     }
                 },
                 actions = {
-                    AlohomoraIconButton(
-                        onClick = { viewModel.clearAllErrors() },
-                        modifier = Modifier.testTag(AlohomoraTestTags.Chrome.CLEAR_ALL),
-                    ) {
-                        Icon(
-                            Icons.Trash,
-                            contentDescription = "Clear all errors",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    ClearAllAction(
+                        noun = "errors",
+                        hasItems = state.errors.isNotEmpty(),
+                        onConfirm = { viewModel.clearAllErrors() },
+                    )
                 },
             )
         },
