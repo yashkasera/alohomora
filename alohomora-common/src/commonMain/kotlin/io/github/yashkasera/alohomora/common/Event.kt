@@ -1,6 +1,7 @@
 package io.github.yashkasera.alohomora.common
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import kotlin.time.Clock
@@ -10,7 +11,7 @@ import kotlinx.serialization.json.JsonElement
 
 const val CRASH_EVENT_NAME = "App.Exception"
 
-@Entity
+@Entity(indices = [Index("time")])
 @Serializable
 data class Event(
     @PrimaryKey(autoGenerate = true)

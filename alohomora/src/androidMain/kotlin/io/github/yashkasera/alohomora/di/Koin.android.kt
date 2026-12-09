@@ -6,7 +6,10 @@ import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.util.Log
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 import io.github.yashkasera.alohomora.data.db.AlohomoraDb
+import io.github.yashkasera.alohomora.data.db.RETENTION_TRIGGERS
+import io.github.yashkasera.alohomora.data.db.RetentionCallback
 import io.github.yashkasera.alohomora.data.db.isSchemaIdentityMismatch
 import io.github.yashkasera.alohomora.data.repository.CacheRepositoryImpl
 import io.github.yashkasera.alohomora.data.repository.DatabaseRepositoryImpl
@@ -126,6 +129,7 @@ private fun getDatabaseBuilder(context: Context): RoomDatabase.Builder<Alohomora
         context = appContext,
         name = dbFile.absolutePath,
     ).fallbackToDestructiveMigration(true)
+        .addCallback(AndroidRetentionCallback)
 }
 
 /**
@@ -169,3 +173,11 @@ private fun ensureHealthyDatabase(context: Context, databasePath: String) {
 }
 
 private const val DATABASE_NAME = "alohomora.db"
+
+// Without a SQLiteDriver Room runs in compatibility mode and calls the SupportSQLiteDatabase
+// callback, not the connection one, so both are covered.
+private object AndroidRetentionCallback : RetentionCallback() {
+    override fun onOpen(db: SupportSQLiteDatabase) {
+        RETENTION_TRIGGERS.forEach { db.execSQL(it) }
+    }
+}

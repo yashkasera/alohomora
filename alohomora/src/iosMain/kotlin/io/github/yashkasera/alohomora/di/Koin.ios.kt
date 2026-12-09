@@ -3,6 +3,7 @@ package io.github.yashkasera.alohomora.di
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.yashkasera.alohomora.data.db.AlohomoraDb
+import io.github.yashkasera.alohomora.data.db.RetentionCallback
 import io.github.yashkasera.alohomora.data.db.isSchemaIdentityMismatch
 import io.github.yashkasera.alohomora.data.repository.DatabaseRepositoryImpl
 import io.github.yashkasera.alohomora.devtools.DebugConfigStore
@@ -89,6 +90,7 @@ private fun buildDatabase(dbFilePath: String): AlohomoraDb =
         // change drops and recreates rather than shipping hand-written migrations. Without this,
         // bumping the version crashes the host app on open.
         .fallbackToDestructiveMigration(true)
+        .addCallback(RetentionCallback())
         .build()
 
 /**
