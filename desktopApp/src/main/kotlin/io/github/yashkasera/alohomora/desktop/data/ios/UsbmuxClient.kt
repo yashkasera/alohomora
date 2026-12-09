@@ -1,11 +1,14 @@
 package io.github.yashkasera.alohomora.desktop.data.ios
 
 import java.io.File
+import java.io.IOException
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.SocketChannel
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** An iOS device as reported by usbmuxd. */
 data class UsbmuxDevice(
@@ -17,6 +20,9 @@ data class UsbmuxDevice(
 ) {
     val isUsb: Boolean get() = connectionType.equals("USB", ignoreCase = true)
 }
+
+class UsbmuxTimeoutException(port: Int, timeoutMillis: Long) :
+    IOException("usbmuxd did not open a tunnel to port $port within $timeoutMillis ms")
 
 /**
  * Client for macOS's usbmuxd — the iOS equivalent of `adb forward`.
@@ -83,10 +89,22 @@ class UsbmuxClient(
      *
      * @return the connected channel, or null if usbmuxd refused (nothing listening on the
      *   device, device unplugged, or the app not running).
+     * @throws UsbmuxTimeoutException if usbmuxd has not answered within [timeoutMillis].
      */
-    fun connect(deviceId: Int, port: Int): SocketChannel? {
+    fun connect(
+        deviceId: Int,
+        port: Int,
+        timeoutMillis: Long = CONNECT_TIMEOUT_MILLIS,
+    ): SocketChannel? {
         if (!isAvailable()) return null
         val channel = openChannel()
+        // The handshake read blocks and cannot be cancelled, so the timer closes the channel to
+        // end it. Cancelling the timer is what decides the race with a reply arriving at the limit.
+        val timer = TIMEOUTS.schedule(
+            { runCatching { channel.close() } },
+            timeoutMillis,
+            TimeUnit.MILLISECONDS,
+        )
         return try {
             val reply = request(
                 channel,
@@ -101,6 +119,7 @@ class UsbmuxClient(
                     "PortNumber" to port.toNetworkOrderShort(),
                 ),
             )
+            if (!timer.cancel(false)) throw UsbmuxTimeoutException(port, timeoutMillis)
             val resultCode = (reply?.get("Number") as? Long)?.toInt()
             if (resultCode == RESULT_OK) {
                 channel
@@ -110,6 +129,9 @@ class UsbmuxClient(
             }
         } catch (e: Exception) {
             runCatching { channel.close() }
+            if (e is UsbmuxTimeoutException || !timer.cancel(false)) {
+                throw UsbmuxTimeoutException(port, timeoutMillis)
+            }
             null
         }
     }
@@ -159,6 +181,14 @@ class UsbmuxClient(
 
     companion object {
         const val DEFAULT_SOCKET_PATH = "/var/run/usbmuxd"
+
+        // USB answers in milliseconds. A Wi-Fi-paired phone that is locked or off the network
+        // stalls until the TCP connect gives up, about 75 s; the reconnect loop retries instead.
+        const val CONNECT_TIMEOUT_MILLIS = 10_000L
+
+        private val TIMEOUTS = ScheduledThreadPoolExecutor(1) { task ->
+            Thread(task, "usbmux-connect-timeout").apply { isDaemon = true }
+        }.apply { removeOnCancelPolicy = true }
 
         private const val HEADER_LENGTH = 16
         private const val PROTOCOL_VERSION = 1
