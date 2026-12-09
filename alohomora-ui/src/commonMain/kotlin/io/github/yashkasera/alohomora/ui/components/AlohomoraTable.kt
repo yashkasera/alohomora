@@ -315,6 +315,7 @@ private fun EditableCell(
                 fontSize = MaterialTheme.typography.bodySmall.fontSize,
                 color = MaterialTheme.colorScheme.onSurface,
             ),
+            keyboardOptions = CodeKeyboardOptions,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier
                 .fillMaxWidth()
