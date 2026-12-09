@@ -97,7 +97,7 @@ internal fun TrafficDetailsContent(
     val coroutineScope = rememberCoroutineScope()
 
     val overviewScrollState = rememberScrollState()
-    val requestScrollState = rememberScrollState()
+    val requestListState = rememberLazyListState()
     val responseListState = rememberLazyListState()
 
     val currentPage by remember { derivedStateOf { pagerState.currentPage } }
@@ -142,16 +142,12 @@ internal fun TrafficDetailsContent(
                 }
 
                 1 -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(requestScrollState)
-                            .padding(horizontal = MaterialTheme.dimens.margin.md)
-                            .padding(top = MaterialTheme.dimens.margin.md)
-                            .padding(bottom = LocalBottomInset.current),
-                    ) {
-                        RequestTab(trace = trace, onCopy = onCopy)
-                    }
+                    RequestTab(
+                        trace = trace,
+                        listState = requestListState,
+                        onCopy = onCopy,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
 
                 2 -> {
@@ -218,124 +214,130 @@ private fun OverviewTab(entry: TrafficEntry) {
 }
 
 @Composable
-private fun RequestTab(trace: TrafficEntry, onCopy: (String) -> Unit) {
-    Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            AlohomoraChip(
-                label = trace.method?.uppercase().orEmpty(),
-            )
-            if (trace.mockedBy != null) {
-                AlohomoraChip(
-                    label = "Mocked",
-                    uppercase = false,
-                    containerColor = MaterialTheme.colorScheme.tertiary,
-                    contentColor = MaterialTheme.colorScheme.onTertiary,
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-        Text(
-            modifier = Modifier.fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .padding(MaterialTheme.dimens.margin.sm),
-            text = trace.url.orEmpty(),
-            style = MaterialTheme.typography.labelLarge,
-        )
+private fun RequestTab(
+    trace: TrafficEntry,
+    listState: LazyListState,
+    onCopy: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // A binary body has no text to show, so what it is is shown instead. requestBody holds only the
+    // placeholder beside it, which the body view would render as the body.
+    val binaryBody = trace.requestBodyBase64
+    // Only rendered when there is a body. A GET has none, and showing an empty block plus a badge
+    // reading "*" (the subtype of a wildcard content type) made a normal request look like a capture failure.
+    val bodyState = trace.requestBodyState().takeIf { binaryBody == null }
+    val requestBody = trace.requestBody
 
-        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
-
-        trace.requestHeaders?.ifEmpty { null }?.let { headers ->
-            var expanded by remember(trace.id) { mutableStateOf(true) }
-            HeadersSectionHeader(
-                title = "REQUEST HEADERS",
-                headers = headers,
-                expanded = expanded,
-                onToggle = { expanded = !expanded },
-                onCopy = onCopy,
-            )
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                AlohomoraHeaderList(headers = headers, onCopyHeader = onCopy)
-            }
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
-        }
-
-        // A binary body has no text to show, so what it is is shown instead. requestBody holds only
-        // the placeholder beside it, which the text branch below would render as the body.
-        val binaryBody = trace.requestBodyBase64
-        if (binaryBody != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionHeader(title = "REQUEST BODY")
-                Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.sm))
-                AlohomoraChip(
-                    label = "BINARY",
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                )
-            }
-
+    CollapsingHeaderLayout(
+        modifier = modifier.padding(horizontal = MaterialTheme.dimens.margin.md),
+        header = {
             Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-            AlohomoraCodeBlock(
-                content = BinaryBodyPreview.describe(binaryBody, trace.requestContentType),
-                isScrollable = false,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                AlohomoraChip(
+                    label = trace.method?.uppercase().orEmpty(),
+                )
+                if (trace.mockedBy != null) {
+                    AlohomoraChip(
+                        label = "Mocked",
+                        uppercase = false,
+                        containerColor = MaterialTheme.colorScheme.tertiary,
+                        contentColor = MaterialTheme.colorScheme.onTertiary,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+            Text(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(MaterialTheme.dimens.margin.sm),
+                text = trace.url.orEmpty(),
+                style = MaterialTheme.typography.labelLarge,
             )
 
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
-        }
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
 
-        // Only rendered when there is a body. A GET has none, and showing an empty block plus
-        // a badge reading "*" (the subtype of a wildcard content type) made a normal request
-        // look like a capture failure.
-        val bodyState = trace.requestBodyState().takeIf { binaryBody == null }
-        val requestBody = trace.requestBody
-        if (bodyState != null && requestBody != null) {
-            val requestFormat = detectFormatFromContentType(trace.requestContentType)
-            val subtype = requestFormat.contentSubtype.uppercase()
+            trace.requestHeaders?.ifEmpty { null }?.let { headers ->
+                var expanded by remember(trace.id) { mutableStateOf(true) }
+                HeadersSectionHeader(
+                    title = "REQUEST HEADERS",
+                    headers = headers,
+                    expanded = expanded,
+                    onToggle = { expanded = !expanded },
+                    onCopy = onCopy,
+                )
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    AlohomoraHeaderList(headers = headers, onCopyHeader = onCopy)
+                }
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
+            }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionHeader(title = "REQUEST BODY", modifier = Modifier.weight(1f))
-                // Omitted for a wildcard content type; "*" told the user nothing.
-                if (subtype != "*") {
+            if (binaryBody != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionHeader(title = "REQUEST BODY")
+                    Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.sm))
                     AlohomoraChip(
-                        label = subtype,
+                        label = "BINARY",
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     )
                 }
-                CopyIconButton(description = "Copy request body") { onCopy(requestBody) }
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+                AlohomoraCodeBlock(
+                    content = BinaryBodyPreview.describe(binaryBody, trace.requestContentType),
+                    isScrollable = false,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
             }
 
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-            if (trace.requestBodyTruncated) {
-                TruncatedLabel()
-                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
-            }
-            AlohomoraCodeBlock(
-                content = requestBody,
-                isScrollable = false,
-                jsonPrettify = bodyState is CapturedBodyState.Json,
+            // Above the body, not under it: the body fills the page, so a button below it would only
+            // come into view once the body was scrolled to its end.
+            AlohomoraOutlinedButton(
+                text = "Copy cURL",
+                onClick = { onCopy(trace.curlCommand()) },
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
+            if (bodyState != null && requestBody != null) {
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
+                val subtype = detectFormatFromContentType(trace.requestContentType).contentSubtype.uppercase()
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.dimens.margin.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SectionHeader(title = "REQUEST BODY", modifier = Modifier.weight(1f))
+                    // Omitted for a wildcard content type; "*" told the user nothing.
+                    if (subtype != "*") {
+                        AlohomoraChip(
+                            label = subtype,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    }
+                    CopyIconButton(description = "Copy request body") { onCopy(requestBody) }
+                }
+            } else {
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xxl + LocalBottomInset.current))
+            }
+        },
+    ) { expandBody ->
+        if (bodyState != null && requestBody != null) {
+            CapturedBodyView(
+                state = bodyState,
+                listState = listState,
+                onSearchFocused = expandBody,
+                modifier = Modifier.padding(bottom = MaterialTheme.dimens.margin.md + LocalBottomInset.current),
+            )
         }
-
-        AlohomoraOutlinedButton(
-            text = "Copy cURL",
-            onClick = { onCopy(trace.curlCommand()) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xxl))
     }
 }
 
@@ -390,7 +392,6 @@ private fun ResponseTab(
                     CopyIconButton(description = "Copy response body") { onCopy(copyableBody) }
                 }
             }
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
         },
     ) { expandBody ->
         CapturedBodyView(
@@ -444,16 +445,6 @@ private fun CopyIconButton(description: String, onClick: () -> Unit) {
             modifier = Modifier.size(MaterialTheme.dimens.icon.md),
         )
     }
-}
-
-@Composable
-private fun TruncatedLabel() {
-    AlohomoraChip(
-        label = "Truncated at capture limit",
-        uppercase = false,
-        containerColor = MaterialTheme.alohomoraColors.warning.copy(alpha = 0.12f),
-        contentColor = MaterialTheme.alohomoraColors.warning,
-    )
 }
 
 /** Code plus reason phrase for a real status, or the label for the two rows that have none. */
