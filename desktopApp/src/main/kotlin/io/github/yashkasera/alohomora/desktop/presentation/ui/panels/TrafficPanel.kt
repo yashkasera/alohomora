@@ -803,10 +803,7 @@ private fun DesktopRequestTab(traffic: TrafficEntry, onCopy: (String) -> Unit) {
         modifier = Modifier.fillMaxSize().padding(horizontal = MaterialTheme.dimens.margin.xl),
         header = {
             Column(
-                modifier = Modifier.padding(
-                    top = MaterialTheme.dimens.margin.lg,
-                    bottom = MaterialTheme.dimens.margin.md,
-                ),
+                modifier = Modifier.padding(top = MaterialTheme.dimens.margin.lg),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
             ) {
                 MethodBadge(traffic.method.orEmpty())
@@ -971,10 +968,7 @@ private fun DesktopResponseTab(traffic: TrafficEntry, onCopy: (String) -> Unit) 
                 .padding(horizontal = MaterialTheme.dimens.margin.xl),
             header = {
                 Column(
-                    modifier = Modifier.padding(
-                        top = MaterialTheme.dimens.margin.lg,
-                        bottom = MaterialTheme.dimens.margin.md,
-                    ),
+                    modifier = Modifier.padding(top = MaterialTheme.dimens.margin.lg),
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
                 ) {
                     if (headers.isNotEmpty()) {

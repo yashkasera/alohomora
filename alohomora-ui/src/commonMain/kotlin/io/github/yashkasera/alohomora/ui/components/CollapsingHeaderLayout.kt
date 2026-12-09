@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -20,6 +22,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import io.github.yashkasera.alohomora.ui.theme.dimens
 import kotlinx.coroutines.launch
 
 // The body is a lazy list, so it cannot sit in a scrolling page at its full length. It gets the
@@ -50,7 +53,13 @@ fun CollapsingHeaderLayout(
             // Only search expands the body. A click that starts a text selection focuses the body,
             // and letting that scroll the page moved the rows under the cursor.
             val expandBody: () -> Unit = { scope.launch { page.animateScrollTo(page.maxValue) } }
-            Box(Modifier.heightIn(max = viewport).then(KeepPageStill)) {
+            // The gap is inside the viewport height, so it stays under the tabs once the header is gone.
+            Box(
+                Modifier
+                    .heightIn(max = viewport)
+                    .padding(top = MaterialTheme.dimens.margin.md)
+                    .then(KeepPageStill),
+            ) {
                 body(expandBody)
             }
         }
