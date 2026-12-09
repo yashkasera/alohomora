@@ -26,6 +26,7 @@ class TracesScreenTest {
     fun emptyStateWhenNoSpansCaptured() {
         compose.launchConsole(Routes.Traces)
 
+        compose.awaitTag(Chrome.EMPTY_STATE)
         compose.onNodeWithTag(Chrome.EMPTY_STATE).assertIsDisplayed()
         compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE).assertTextContains("No Traces Yet")
     }

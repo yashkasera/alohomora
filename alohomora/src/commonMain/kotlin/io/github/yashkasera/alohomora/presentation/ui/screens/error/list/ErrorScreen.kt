@@ -111,7 +111,9 @@ internal fun ErrorScreen(
 
             }
 
-            if (state.errors.isEmpty()) {
+            if (!state.loaded) {
+                // Nothing until the first query answers.
+            } else if (state.errors.isEmpty()) {
                 EmptyState(
                     icon = Icons.AlertTriangle,
                     title = "No Errors Recorded",

@@ -21,6 +21,8 @@ internal data class TracesState(
     val totalCount: Int = 0,
     val searchQuery: String = "",
     val errorsOnly: Boolean = false,
+    /** False until the first query answers, so an empty list is not yet shown as "no data". */
+    val loaded: Boolean = false,
 ) {
     val isFiltered: Boolean get() = searchQuery.isNotBlank() || errorsOnly
 }
@@ -57,6 +59,7 @@ internal class TracesViewModel(
             totalCount = all.size,
             searchQuery = query,
             errorsOnly = errorsOnly,
+            loaded = true,
         )
     }.stateIn(
         scope = viewModelScope,

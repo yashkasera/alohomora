@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 internal data class CacheState(
     val entries: List<CacheEntry> = emptyList(),
     val searchQuery: String = "",
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
     val error: String? = null,
 ) {
     val filteredEntries: List<CacheEntry>
@@ -40,7 +40,8 @@ internal class CacheViewModel(
 
     private val entries = MutableStateFlow<List<CacheEntry>>(emptyList())
     private val searchQuery = MutableStateFlow("")
-    private val isLoading = MutableStateFlow(false)
+    // True from the start: init loads straight away, and false would flash "No Preferences Found".
+    private val isLoading = MutableStateFlow(true)
     private val error = MutableStateFlow<String?>(null)
 
     val state: StateFlow<CacheState> = combine(

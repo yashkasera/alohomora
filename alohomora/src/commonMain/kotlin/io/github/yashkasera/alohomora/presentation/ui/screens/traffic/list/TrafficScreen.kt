@@ -81,7 +81,9 @@ internal fun TrafficScreen(
             TrafficTopBar(onBackClick, state, viewModel)
         },
     ) { padding ->
-        if (state.calls.isEmpty() && state.isFiltered) {
+        if (!state.loaded) {
+            // Nothing until the first query answers.
+        } else if (state.calls.isEmpty() && state.isFiltered) {
             NoMatchesState(
                 title = "No Matching Requests",
                 onClearFilters = viewModel::clearFilters,

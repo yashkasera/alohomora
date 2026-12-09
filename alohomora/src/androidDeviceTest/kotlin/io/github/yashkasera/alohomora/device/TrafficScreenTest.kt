@@ -29,6 +29,7 @@ class TrafficScreenTest {
     fun emptyStateWhenNothingCaptured() {
         compose.launchConsole(Routes.Traffic)
 
+        compose.awaitTag(Chrome.EMPTY_STATE)
         compose.onNodeWithTag(Chrome.EMPTY_STATE).assertIsDisplayed()
         compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE)
             .assertTextContains("No Network Requests")

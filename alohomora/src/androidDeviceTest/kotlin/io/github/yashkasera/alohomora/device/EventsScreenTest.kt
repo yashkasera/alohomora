@@ -31,6 +31,7 @@ class EventsScreenTest {
     fun emptyStateWhenNothingCaptured() {
         compose.launchConsole(Routes.Events)
 
+        compose.awaitTag(Chrome.EMPTY_STATE)
         compose.onNodeWithTag(Chrome.EMPTY_STATE).assertIsDisplayed()
         compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE).assertTextContains("No Events Yet")
     }

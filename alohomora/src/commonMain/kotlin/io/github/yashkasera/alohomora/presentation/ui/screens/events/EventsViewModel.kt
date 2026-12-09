@@ -31,6 +31,8 @@ internal data class EventsState(
     val showSlackSheet: Boolean = false,
     val showClearConfirmation: Boolean = false,
     val isClearing: Boolean = false,
+    /** False until the first query answers, so an empty list is not yet shown as "no data". */
+    val loaded: Boolean = false,
 )
 
 internal class EventsViewModel(
@@ -83,6 +85,7 @@ internal class EventsViewModel(
             showSlackSheet = showSlack,
             showClearConfirmation = showClear,
             isClearing = clearing,
+            loaded = true,
         )
     }.stateIn(
         scope = viewModelScope,

@@ -117,7 +117,9 @@ internal fun EventsScreen(onBackClick: () -> Unit) {
                 query = state.searchQuery,
                 onQueryChange = viewModel::onSearchQueryChange,
             )
-            if (state.events.isEmpty() && state.searchQuery.isNotBlank()) {
+            if (!state.loaded) {
+                // Nothing until the first query answers.
+            } else if (state.events.isEmpty() && state.searchQuery.isNotBlank()) {
                 NoMatchesState(
                     title = "No Matching Events",
                     onClearFilters = { viewModel.onSearchQueryChange("") },

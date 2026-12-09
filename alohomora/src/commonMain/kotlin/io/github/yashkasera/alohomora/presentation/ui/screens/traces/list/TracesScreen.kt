@@ -115,7 +115,9 @@ internal fun TracesScreen(
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
-                if (state.traces.isEmpty() && state.isFiltered) {
+                if (!state.loaded) {
+                    // Nothing until the first query answers.
+                } else if (state.traces.isEmpty() && state.isFiltered) {
                     NoMatchesState(
                         title = "No Matching Traces",
                         onClearFilters = viewModel::clearFilters,

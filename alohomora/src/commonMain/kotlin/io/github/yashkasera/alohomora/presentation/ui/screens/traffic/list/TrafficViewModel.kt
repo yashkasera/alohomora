@@ -27,6 +27,8 @@ internal data class TrafficState(
     val isFiltered: Boolean = false,
     val showClearConfirmation: Boolean = false,
     val isClearing: Boolean = false,
+    /** False until the first query answers, so an empty list is not yet shown as "no data". */
+    val loaded: Boolean = false,
 )
 
 private data class TrafficFilter(
@@ -85,6 +87,7 @@ internal class TrafficViewModel(
             isFiltered = isFiltered,
             showClearConfirmation = showClear,
             isClearing = clearing,
+            loaded = true,
         )
     }.stateIn(
         scope = viewModelScope,

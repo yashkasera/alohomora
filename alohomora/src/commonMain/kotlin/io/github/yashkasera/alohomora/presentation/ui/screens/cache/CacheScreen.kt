@@ -123,7 +123,9 @@ internal fun CacheScreen(
                 onQueryChange = viewModel::onSearchQueryChange,
             )
 
-            if (state.entries.isEmpty()) {
+            if (state.entries.isEmpty() && state.isLoading) {
+                // Nothing until the first load answers.
+            } else if (state.entries.isEmpty()) {
                 EmptyState(
                     icon = Icons.Database,
                     title = "No Preferences Found",
