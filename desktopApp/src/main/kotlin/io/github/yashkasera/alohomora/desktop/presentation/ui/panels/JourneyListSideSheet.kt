@@ -32,6 +32,7 @@ import io.github.yashkasera.alohomora.ui.components.AlohomoraSearchTextField
 import io.github.yashkasera.alohomora.ui.components.AlohomoraSingleChoiceToggleGroup
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTextButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraToggleItem
+import io.github.yashkasera.alohomora.ui.components.EmptyState
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.icons.Plus
 import io.github.yashkasera.alohomora.ui.icons.RefreshCw
@@ -132,25 +133,22 @@ fun JourneyListSideSheet(
                     modifier = Modifier.weight(1f),
                 )
                 proposal.reviewUrl?.let { url ->
-                    AlohomoraTextButton(text = "Open ${proposal.reviewNoun}", onClick = { onOpenUrl(url) })
+                    AlohomoraTextButton(text = "Open ${proposal.reviewNoun}", onClick = { onOpenUrl(url) }, uppercase = false)
                 }
             }
         }
 
         val journeys = state.visibleJourneys
         if (journeys.isEmpty()) {
-            Text(
-                text = if (state.query.isBlank()) {
-                    "No journeys yet. Create one, or build it from a recording."
+            EmptyState(
+                icon = Icons.Route,
+                title = if (state.query.isBlank()) "No journeys yet" else "No matches",
+                subtitle = if (state.query.isBlank()) {
+                    "Create one with the + button, or build it from a recording."
                 } else {
-                    "No journeys match \"${state.query}\"."
+                    "Nothing matches \"${state.query}\"."
                 },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(
-                    horizontal = MaterialTheme.dimens.margin.xxl,
-                    vertical = MaterialTheme.dimens.margin.lg,
-                ),
+                modifier = Modifier.fillMaxWidth().padding(MaterialTheme.dimens.margin.xxl),
             )
             return@AlohomoraSideSheet
         }

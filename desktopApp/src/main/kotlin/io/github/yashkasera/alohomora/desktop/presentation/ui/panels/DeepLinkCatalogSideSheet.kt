@@ -146,6 +146,7 @@ fun DeepLinkCatalogSideSheet(
                     label = "All",
                     selected = state.moduleFilter == null,
                     onClick = { onModuleFilterChange(null) },
+                    uppercase = false,
                 )
                 state.moduleNames.forEach { module ->
                     val count = state.moduleCounts[module] ?: 0
@@ -155,6 +156,7 @@ fun DeepLinkCatalogSideSheet(
                         onClick = {
                             onModuleFilterChange(if (state.moduleFilter == module) null else module)
                         },
+                        uppercase = false,
                     )
                 }
             }
@@ -184,7 +186,7 @@ fun DeepLinkCatalogSideSheet(
                     modifier = Modifier.weight(1f),
                 )
                 proposal.reviewUrl?.let { url ->
-                    AlohomoraTextButton(text = "Open ${proposal.reviewNoun}", onClick = { onOpenUrl(url) })
+                    AlohomoraTextButton(text = "Open ${proposal.reviewNoun}", onClick = { onOpenUrl(url) }, uppercase = false)
                 }
             }
         }
@@ -195,14 +197,9 @@ fun DeepLinkCatalogSideSheet(
                 icon = Icons.Link,
                 title = if (state.query.isBlank()) "No deep links yet" else "No matches",
                 subtitle = if (state.query.isBlank()) {
-                    "Add one to start building the catalog."
+                    "Add one with the + button to start the catalog."
                 } else {
                     "Nothing matches \"${state.query}\"."
-                },
-                action = if (state.query.isBlank() && state.moduleFilter == null) {
-                    { AlohomoraTextButton(text = "New deep link", onClick = onNew) }
-                } else {
-                    null
                 },
                 modifier = Modifier.fillMaxWidth().padding(MaterialTheme.dimens.margin.xxl),
             )

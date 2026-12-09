@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -145,14 +146,17 @@ private fun ColumnScope.ErrorDetailsContent(error: Error) {
             .padding(MaterialTheme.dimens.margin.xl),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
     ) {
-        KeyValueRow(label = "Type", value = error.exceptionTypeName())
-        KeyValueRow(
-            label = "Time",
-            value = DateUtils.format(error.time, DateUtils.Format.ISO_DATE_TIME),
-        )
-
+        // Type and time are in the sheet header. The reason wraps: it is usually the one line that
+        // explains the error, and a single ellipsised line hid exactly that.
         error.reason?.takeIf(String::isNotBlank)?.let { reason ->
-            KeyValueRow(label = "Reason", value = reason)
+            SectionLabel("Reason")
+            SelectionContainer {
+                Text(
+                    text = reason,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
 
         error.place?.takeIf(String::isNotBlank)?.let { place ->

@@ -29,10 +29,11 @@ fun ClearCapturedDialog(
                 text = "Clear",
                 onClick = onConfirm,
                 contentColor = MaterialTheme.colorScheme.error,
+                uppercase = false,
             )
         },
         dismissButton = {
-            AlohomoraTextButton(text = "Cancel", onClick = onDismiss)
+            AlohomoraTextButton(text = "Cancel", onClick = onDismiss, uppercase = false)
         },
     )
 }

@@ -18,6 +18,7 @@ import io.github.yashkasera.alohomora.desktop.presentation.viewmodel.NetworkRule
 import io.github.yashkasera.alohomora.ui.components.AlohomoraDropdownMenu
 import io.github.yashkasera.alohomora.ui.components.AlohomoraDropdownMenuItem
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilterChip
+import io.github.yashkasera.alohomora.ui.icons.Check
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.icons.Server
 import io.github.yashkasera.alohomora.ui.theme.dimens
@@ -55,6 +56,7 @@ fun RowScope.NetworkRulesActions(
         onExpandChange = { showThrottleMenu = it },
         onSelect = { viewModel.selectProfile(it) },
         isActive = activeThrottleLabel != null,
+        currentProfileName = throttle.name,
     )
 
     MockRulesChip(
@@ -80,6 +82,7 @@ private fun ThrottleDropdown(
     onExpandChange: (Boolean) -> Unit,
     onSelect: (io.github.yashkasera.alohomora.common.ThrottleProfile) -> Unit,
     isActive: Boolean,
+    currentProfileName: String,
 ) {
     AlohomoraFilterChip(
         label = label,
@@ -99,6 +102,11 @@ private fun ThrottleDropdown(
             }
             AlohomoraDropdownMenuItem(
                 text = { Text(displayName) },
+                trailingIcon = if (profile.name == currentProfileName) {
+                    { Icon(Icons.Check, contentDescription = "Current", modifier = Modifier.size(MaterialTheme.dimens.icon.md)) }
+                } else {
+                    null
+                },
                 onClick = {
                     onExpandChange(false)
                     onSelect(profile)

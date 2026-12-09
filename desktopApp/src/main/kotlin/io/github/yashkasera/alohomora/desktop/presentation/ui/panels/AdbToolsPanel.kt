@@ -102,7 +102,7 @@ fun AdbToolsPanel(
     Scaffold(
         topBar = {
             AlohomoraTopBar(
-                title = "ADB Shortcuts",
+                title = "ADB",
                 layout = TopBarLayout.START_ALIGNED,
                 subtitle = if (isDeviceSelected) "Device: $selectedDeviceId" else "No device selected",
             )
@@ -261,6 +261,7 @@ fun AdbToolsPanel(
                         } else {
                             MaterialTheme.colorScheme.onPrimary
                         },
+                        uppercase = false,
                     )
                     AdbActionButton("Bugreport", isDeviceSelected) {
                         val ts = System.currentTimeMillis()
@@ -412,6 +413,7 @@ fun AdbToolsPanel(
                             )
                         },
                         enabled = isDeviceSelected && customCommand.isNotBlank(),
+                        uppercase = false,
                     )
                 }
                 Text(
@@ -488,19 +490,12 @@ private fun ToggleRow(
             )
         }
         Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.lg))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (checked) "On" else "Off",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.sm))
-            AlohomoraSwitch(
-                checked = checked,
-                onCheckedChange = { onCheckedChange() },
-                enabled = enabled,
-            )
-        }
+        // No "On/Off" label: the subtitle already states it, and an unread state said "Off".
+        AlohomoraSwitch(
+            checked = checked,
+            onCheckedChange = { onCheckedChange() },
+            enabled = enabled,
+        )
     }
 }
 
@@ -533,6 +528,7 @@ private fun DarkModeRow(
                 text = current?.label ?: "—",
                 onClick = { expanded = true },
                 enabled = enabled,
+                uppercase = false,
             )
             AlohomoraDropdownMenu(
                 expanded = expanded,
@@ -591,6 +587,7 @@ private fun FontScaleRow(
                 text = currentLabel,
                 onClick = { expanded = true },
                 enabled = enabled,
+                uppercase = false,
             )
             AlohomoraDropdownMenu(
                 expanded = expanded,
@@ -622,6 +619,7 @@ private fun AdbActionButton(
         text = text,
         onClick = onClick,
         enabled = enabled,
+        uppercase = false,
     )
 }
 

@@ -24,12 +24,14 @@ fun LogcatControls(
             size = AlohomoraButtonSize.SMALL,
             containerColor = MaterialTheme.colorScheme.error,
             onClick = onStop,
+            uppercase = false,
         )
     } else {
         AlohomoraOutlinedButton(
             text = "Start",
             onClick = onStart,
             size = AlohomoraButtonSize.SMALL,
+            uppercase = false,
         )
     }
     Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.sm))
@@ -37,5 +39,6 @@ fun LogcatControls(
         text = "Clear",
         size = AlohomoraButtonSize.SMALL,
         onClick = onClear,
+        uppercase = false,
     )
 }

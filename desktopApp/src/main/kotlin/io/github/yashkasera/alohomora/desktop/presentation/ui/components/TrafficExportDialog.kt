@@ -71,10 +71,11 @@ fun TrafficExportDialog(
             AlohomoraFilledButton(
                 text = "Save",
                 onClick = { onExport(selected) },
+                uppercase = false,
             )
         },
         dismissButton = {
-            AlohomoraTextButton(text = "Cancel", onClick = onDismiss)
+            AlohomoraTextButton(text = "Cancel", onClick = onDismiss, uppercase = false)
         },
     )
 }

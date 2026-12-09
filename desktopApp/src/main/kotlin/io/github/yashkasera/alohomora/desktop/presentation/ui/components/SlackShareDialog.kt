@@ -117,6 +117,7 @@ fun SlackShareDialog(
             AlohomoraTextButton(
                 text = "Close",
                 onClick = onDismiss,
+                uppercase = false,
             )
         },
     )

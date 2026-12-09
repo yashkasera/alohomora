@@ -193,14 +193,14 @@ internal fun EventsEmptyState(
             title = "Every event is muted",
             subtitle = "${state.filters.mutedNames.size} names are muted for this device, " +
                 "hiding all ${state.totalCount} captured events.",
-            action = { AlohomoraOutlinedButton(text = "Unmute all", onClick = onUnmuteAll) },
+            action = { AlohomoraOutlinedButton(text = "Unmute all", onClick = onUnmuteAll, uppercase = false) },
         )
 
         else -> EmptyState(
             icon = Icons.Filter,
             title = "No events match",
             subtitle = "${state.totalCount} captured. Clear the filters to see them.",
-            action = { AlohomoraOutlinedButton(text = "Clear filters", onClick = onClearFilters) },
+            action = { AlohomoraOutlinedButton(text = "Clear filters", onClick = onClearFilters, uppercase = false) },
         )
     }
 }

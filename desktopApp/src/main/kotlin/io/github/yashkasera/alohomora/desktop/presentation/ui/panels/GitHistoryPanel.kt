@@ -60,8 +60,8 @@ fun GitHistoryPanel(devToolsViewModel: DevToolsViewModel) {
             if (commits.isEmpty()) {
                 EmptyState(
                     icon = Icons.GitGraph,
-                    title = "No Git Commits",
-                    subtitle = "No commits available. Connect a device to load commit history.",
+                    title = "No git history",
+                    subtitle = "The connected app's build carries no commits. Apply the Alohomora Gradle plugin and rebuild.",
                     setup = "plugins {\n    id(\"io.github.yashkasera.alohomora\")\n}",
                 )
             } else {
@@ -136,7 +136,7 @@ private fun GitHistoryRow(commit: GitHistoryCommit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = commit.sha,
+                        text = commit.sha.take(7),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -115,7 +115,8 @@ class EventsViewModel(
                 nameCounts = counts,
                 names = counts.entries
                     .sortedWith(
-                        compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key },
+                        compareByDescending<Map.Entry<String, Int>> { it.value }
+                            .thenComparator { a, b -> naturalCompare(a.key, b.key) },
                     )
                     .map { it.key },
                 atStoreCap = events.size >= EventStore.MAX_ENTRIES,
@@ -243,3 +244,23 @@ class EventsViewModel(
         const val TICK_MILLIS = 1_000L
     }
 }
+
+// screen_2 before screen_10: plain string order put every 1x name after its 10x sibling.
+internal fun naturalCompare(a: String, b: String): Int {
+    val left = NATURAL_CHUNKS.findAll(a).map { it.value }.toList()
+    val right = NATURAL_CHUNKS.findAll(b).map { it.value }.toList()
+    for (i in 0 until minOf(left.size, right.size)) {
+        val x = left[i]
+        val y = right[i]
+        val result = if (x[0].isDigit() && y[0].isDigit()) {
+            x.trimStart('0').length.compareTo(y.trimStart('0').length).takeIf { it != 0 }
+                ?: x.trimStart('0').compareTo(y.trimStart('0'))
+        } else {
+            x.compareTo(y)
+        }
+        if (result != 0) return result
+    }
+    return left.size.compareTo(right.size)
+}
+
+private val NATURAL_CHUNKS = Regex("\\d+|\\D+")

@@ -69,10 +69,12 @@ fun McpConfirmationDialog(
                             text = "Deny",
                             size = AlohomoraButtonSize.SMALL,
                             onClick = { pending.resolve(false) },
+                            uppercase = false,
                         )
                         AlohomoraFilledButton(
                             text = "Allow",
                             onClick = { pending.resolve(true) },
+                            uppercase = false,
                         )
                     }
                 }

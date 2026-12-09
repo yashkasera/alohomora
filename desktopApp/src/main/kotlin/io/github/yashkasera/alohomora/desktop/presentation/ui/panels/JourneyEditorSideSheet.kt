@@ -185,11 +185,13 @@ fun JourneyEditorSideSheet(
                                 modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                             )
                         },
+                        uppercase = false,
                     )
                     AlohomoraOutlinedButton(
                         text = "Live",
                         onClick = onValidateLive,
                         enabled = current.steps.isNotEmpty(),
+                        uppercase = false,
                     )
                     if (report != null) {
                         JourneyStatusGlyph(status = report.status)
@@ -377,6 +379,7 @@ private fun SelectorEditor(
                 onChange(selector + (key to parseScalar(value)))
                 key = ""; value = ""
             },
+            uppercase = false,
         )
     }
 }
@@ -472,6 +475,7 @@ private fun AssertionEditor(
                 onChange(assertions + assertion)
                 path = ""; value = ""
             },
+            uppercase = false,
         )
     }
 }
@@ -538,6 +542,7 @@ private fun AddStepByNameRow(onAdd: (String) -> Unit) {
                 onAdd(name.trim())
                 name = ""
             },
+            uppercase = false,
         )
     }
 }

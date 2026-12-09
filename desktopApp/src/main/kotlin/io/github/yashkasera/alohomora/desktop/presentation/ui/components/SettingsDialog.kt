@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,9 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -213,11 +217,26 @@ fun SettingsDialog(
 
                     VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+                    val contentScroll = rememberScrollState()
+                    val fadeColor = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp)
+                    val fadeHeight = MaterialTheme.dimens.margin.xxxl
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .verticalScroll(rememberScrollState())
+                            // Sections such as MCP run past the fixed height; the fade says so.
+                            .drawWithContent {
+                                drawContent()
+                                if (contentScroll.canScrollForward) {
+                                    val h = fadeHeight.toPx()
+                                    drawRect(
+                                        Brush.verticalGradient(listOf(Color.Transparent, fadeColor), startY = size.height - h, endY = size.height),
+                                        topLeft = Offset(0f, size.height - h),
+                                        size = size.copy(height = h),
+                                    )
+                                }
+                            }
+                            .verticalScroll(contentScroll)
                             .padding(MaterialTheme.dimens.margin.xl),
                     ) {
                         SectionHeader(section.label)
@@ -480,8 +499,8 @@ private fun TeamConfigSection(
             )
             Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
             Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md)) {
-                AlohomoraFilledButton(text = "Sync", onClick = onSync, enabled = !state.busy)
-                AlohomoraOutlinedButton(text = "Disconnect", onClick = onDisconnect, enabled = !state.busy)
+                AlohomoraFilledButton(text = "Sync", onClick = onSync, enabled = !state.busy, uppercase = false)
+                AlohomoraOutlinedButton(text = "Disconnect", onClick = onDisconnect, enabled = !state.busy, uppercase = false)
             }
             val syncText = TeamConfigCopy.syncSummary(state.syncStatus).orEmpty()
             if (syncText.isNotEmpty()) {
@@ -507,6 +526,7 @@ private fun TeamConfigSection(
                 text = "Set up Team config",
                 onClick = { showWizard = true },
                 enabled = !state.busy,
+                uppercase = false,
             )
         }
     }
@@ -542,7 +562,7 @@ private fun TeamConfigSection(
     }
     if (state.developerMode && status is ConfigRepoStatus.Connected) {
         Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-        AlohomoraTextButton(text = "Reveal repo folder", onClick = onRevealRepo)
+        AlohomoraTextButton(text = "Reveal repo folder", onClick = onRevealRepo, uppercase = false)
         Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
         Text(
             text = status.clonePath,
@@ -638,6 +658,7 @@ private fun AdbSection(
                 val picked = pickLoadPath("Select the adb executable")
                 if (picked != null) onAdbPathChange(picked)
             },
+            uppercase = false,
         )
         if (adbPath.isNotBlank()) {
             Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.xs))
@@ -645,6 +666,7 @@ private fun AdbSection(
                 text = "Clear",
                 onClick = { onAdbPathChange("") },
                 contentColor = MaterialTheme.colorScheme.error,
+                uppercase = false,
             )
         }
     }
@@ -803,6 +825,7 @@ private fun GeneralSection(
                     pickDirectory("Select screenshot directory", screenshotDir.ifBlank { null })
                 if (dir != null) onScreenshotDirChange(dir)
             },
+            uppercase = false,
         )
         if (screenshotDir.isNotBlank()) {
             Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.xs))
@@ -810,6 +833,7 @@ private fun GeneralSection(
                 text = "Clear",
                 onClick = { onScreenshotDirChange("") },
                 contentColor = MaterialTheme.colorScheme.error,
+                uppercase = false,
             )
         }
     }
@@ -971,10 +995,11 @@ private fun ClearAction(
                         showConfirm = false
                     },
                     contentColor = MaterialTheme.colorScheme.error,
+                    uppercase = false,
                 )
             },
             dismissButton = {
-                AlohomoraTextButton(text = "Cancel", onClick = { showConfirm = false })
+                AlohomoraTextButton(text = "Cancel", onClick = { showConfirm = false }, uppercase = false)
             },
         )
     }
@@ -1000,6 +1025,7 @@ private fun ClearAction(
             text = "Clear",
             onClick = { showConfirm = true },
             contentColor = MaterialTheme.colorScheme.error,
+            uppercase = false,
         )
     }
 }

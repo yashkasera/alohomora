@@ -174,6 +174,7 @@ fun DeepLinkDefEditorSideSheet(
                     onClick = {
                         onParamsChange(current.params + DeepLinkParam(name = "", type = ParamType.STRING))
                     },
+                    uppercase = false,
                 )
             }
 
@@ -206,6 +207,7 @@ fun DeepLinkDefEditorSideSheet(
                 AlohomoraTextButton(
                     text = "Add example",
                     onClick = { onExamplesChange(current.examples + "") },
+                    uppercase = false,
                 )
             }
 
@@ -303,6 +305,7 @@ private fun FireForm(def: DeepLinkDef, onFire: (String) -> Unit) {
                         modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                     )
                 },
+                uppercase = false,
             )
         }
         result.errors.forEach { error ->
