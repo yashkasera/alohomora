@@ -16,18 +16,20 @@ import kotlinx.coroutines.launch
  * The collector responsible for collecting data from a [TrafficInterceptor] and
  * storing it/displaying push notification.
  */
-class TrafficCollector(
-    private val showNotification: Boolean = true,
+class TrafficCollector internal constructor(
+    private val showNotification: Boolean,
+    private val sink: TrafficWriteSink?,
 ) {
+    constructor(showNotification: Boolean = true) : this(showNotification, null)
+
     // Resolved lazily from Alohomora's isolated Koin container rather than through
     // KoinComponent/GlobalContext, which the library no longer populates. Lazy also means
     // `TrafficInterceptor()` can be constructed before Alohomora.init() without throwing.
     private val dao: TrafficDao? get() = AlohomoraImpl.koinApplication?.koin?.get()
     private val context: Context? get() = AlohomoraImpl.koinApplication?.koin?.get()
 
-    private val notificationHelper: TrafficNotificationHelper? by lazy {
-        context?.let(::TrafficNotificationHelper)
-    }
+    private val writer: TrafficWriteSink?
+        get() = sink ?: dao?.let(::DaoWriteSink)
 
     // Not MainScope(): nothing here touches the UI, and posting DB work through the main
     // thread put a Room call on it for every single response.
@@ -49,32 +51,41 @@ class TrafficCollector(
         }
     }
 
-    /**
-     * Call this method when you send an HTTP request.
-     * @param transaction The HTTP transaction sent
-     */
+    // Both writes take a copy: the interceptor keeps mutating its entry after handing it over, and
+    // the two launches are unordered. insertIfAbsent + upsert make the final row right either way.
     internal fun onRequestSent(transaction: TrafficEntry) {
+        val snapshot = transaction.copy()
         scope.launch {
-            runCatching { dao?.insert(transaction) }
+            runCatching { writer?.insertIfAbsent(snapshot) }
                 .onFailure { println("[Alohomora] Failed to record request: ${it.message}") }
         }
     }
 
-    /**
-     * Call this method when you received the response of an HTTP request.
-     * It must be called after [TrafficCollector.onRequestSent].
-     * @param transaction The sent HTTP transaction completed with the response
-     */
     internal fun onResponseReceived(transaction: TrafficEntry) {
+        val snapshot = transaction.copy()
         scope.launch {
             runCatching {
-                val traceDao = dao ?: return@runCatching
-                traceDao.update(transaction)
-                if (!showNotification || !hasNotificationPermission()) return@runCatching
-                val latest = traceDao.getLatest(5)
-                if (latest.isEmpty()) return@runCatching
-                notificationHelper?.showLatest(latest)
+                writer?.upsert(snapshot) ?: return@runCatching
+                if (showNotification) {
+                    AlohomoraImpl.koinApplication?.koin?.getOrNull<TrafficNotificationCallback>()
+                        ?.onTrafficChanged()
+                }
             }.onFailure { println("[Alohomora] Failed to record response: ${it.message}") }
         }
+    }
+}
+
+internal interface TrafficWriteSink {
+    suspend fun insertIfAbsent(entry: TrafficEntry)
+    suspend fun upsert(entry: TrafficEntry)
+}
+
+private class DaoWriteSink(private val dao: TrafficDao) : TrafficWriteSink {
+    override suspend fun insertIfAbsent(entry: TrafficEntry) {
+        dao.insertIfAbsent(entry)
+    }
+
+    override suspend fun upsert(entry: TrafficEntry) {
+        dao.insert(entry)
     }
 }

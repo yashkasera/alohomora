@@ -17,7 +17,6 @@ import io.github.yashkasera.alohomora.common.SpanEvent
 import io.github.yashkasera.alohomora.common.TrafficEntry
 import io.github.yashkasera.alohomora.common.normalizeSpanId
 import io.github.yashkasera.alohomora.common.spanAttributesToJson
-import io.github.yashkasera.alohomora.data.datasource.local.TrafficDao
 import io.github.yashkasera.alohomora.data.model.AlohomoraConfig
 import io.github.yashkasera.alohomora.data.model.discoverHostDebuggable
 import io.github.yashkasera.alohomora.data.model.discoverPlatformBuildConfig
@@ -219,11 +218,7 @@ internal object AlohomoraImpl {
             val repo = koin?.get<TrafficRepository>() ?: return@launch
             try {
                 repo.save(entry)
-                koin?.getOrNull<TrafficNotificationCallback>()?.let { callback ->
-                    val dao = koin?.get<TrafficDao>() ?: return@let
-                    val latest = dao.getLatest(5)
-                    if (latest.isNotEmpty()) callback.onTrafficUpdated(latest)
-                }
+                koin?.getOrNull<TrafficNotificationCallback>()?.onTrafficChanged()
             } catch (e: Exception) {
                 Logger.d { "[Alohomora] Failed to log API request: ${e.message}" }
             }

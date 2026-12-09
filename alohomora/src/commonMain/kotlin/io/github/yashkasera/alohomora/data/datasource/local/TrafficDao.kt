@@ -9,11 +9,19 @@ import androidx.room.Update
 import io.github.yashkasera.alohomora.common.TrafficEntry
 import kotlinx.coroutines.flow.Flow
 
+// SQL form of TrafficEntry.isFailed; keep the two in step.
+private const val FAILED_SQL = "(status < 100 OR status >= 400)"
+
 @Dao
 internal interface TrafficDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: TrafficEntry): Long
+
+    // The request-time write. IGNORE so it can never overwrite a completed row whose response
+    // write happened to land first.
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(item: TrafficEntry): Long
 
     @Query("SELECT * FROM TrafficEntry WHERE id = :id")
     fun getById(id: String): Flow<TrafficEntry?>
@@ -40,6 +48,13 @@ internal interface TrafficDao {
     @Query("SELECT * FROM TrafficEntry ORDER BY time DESC LIMIT :limit")
     suspend fun getLatest(limit: Int): List<TrafficEntry>
 
+    @Query(
+        "SELECT id, status, url, method, host, path, `query`, duration, time, isViewed," +
+            " replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy" +
+            " FROM TrafficEntry ORDER BY time DESC LIMIT :limit",
+    )
+    suspend fun getLatestSummaries(limit: Int): List<TrafficEntry>
+
     @Query("SELECT * FROM TrafficEntry ORDER BY time DESC LIMIT :limit")
     fun observeLatest(limit: Int): Flow<List<TrafficEntry>>
 
@@ -57,8 +72,14 @@ internal interface TrafficDao {
         "SELECT id, status, url, method, host, path, `query`, duration, time, isViewed," +
             " replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy" +
             " FROM TrafficEntry" +
-            " WHERE isViewed = 0 AND (status IS NULL OR status NOT BETWEEN 200 AND 299)" +
+            " WHERE isViewed = 0 AND $FAILED_SQL" +
             " ORDER BY time DESC LIMIT :limit",
     )
     fun observeUnviewedFailed(limit: Int = 50): Flow<List<TrafficEntry>>
+
+    @Query("SELECT COUNT(*) FROM TrafficEntry WHERE isViewed = 0 AND $FAILED_SQL")
+    fun countUnviewedFailed(): Flow<Long>
+
+    @Query("UPDATE TrafficEntry SET isViewed = 1 WHERE isViewed = 0 AND $FAILED_SQL")
+    suspend fun markAllFailedAsViewed()
 }

@@ -23,7 +23,7 @@ fun mergeAttentionItems(
         .filter { !it.isViewed }
         .map { AttentionItem.UnviewedError(it) }
     val trafficItems = traffic
-        .filter { !it.isViewed && !it.isSuccessful() }
+        .filter { !it.isViewed && it.isFailed() }
         .map { AttentionItem.FailedTraffic(it) }
     return (errorItems + trafficItems).sorted()
 }
