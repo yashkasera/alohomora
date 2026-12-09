@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
@@ -58,6 +57,7 @@ import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
 import io.github.yashkasera.alohomora.ui.theme.dimens
 import org.koin.compose.viewmodel.koinViewModel
+import io.github.yashkasera.alohomora.presentation.ui.components.ConsoleScaffold
 
 @Composable
 internal fun ErrorScreen(
@@ -67,7 +67,7 @@ internal fun ErrorScreen(
     val viewModel = koinViewModel<ErrorViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    Scaffold(
+    ConsoleScaffold(
         topBar = {
             AlohomoraTopBar(
                 title = "Errors",

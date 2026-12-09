@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +67,7 @@ import io.github.yashkasera.alohomora.ui.theme.dimens
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.koin.compose.viewmodel.koinViewModel
+import io.github.yashkasera.alohomora.presentation.ui.components.ConsoleScaffold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,7 +76,7 @@ internal fun EventsScreen(onBackClick: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isSlackConfigured = remember { AlohomoraImpl.config?.slackWebhookUrl.isNullOrBlank().not() }
 
-    Scaffold(
+    ConsoleScaffold(
         topBar = {
             AlohomoraTopBar(
                 title = "Events",

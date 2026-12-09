@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,6 +65,7 @@ import io.github.yashkasera.alohomora.ui.theme.alohomoraColors
 import io.github.yashkasera.alohomora.ui.theme.dimens
 import io.github.yashkasera.alohomora.ui.utils.drawDiagonalLabel
 import org.koin.compose.viewmodel.koinViewModel
+import io.github.yashkasera.alohomora.presentation.ui.components.ConsoleScaffold
 
 @Composable
 internal fun TrafficScreen(
@@ -75,7 +75,7 @@ internal fun TrafficScreen(
     val viewModel = koinViewModel<TrafficViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    Scaffold(
+    ConsoleScaffold(
         topBar = {
             TrafficTopBar(onBackClick, state, viewModel)
         },

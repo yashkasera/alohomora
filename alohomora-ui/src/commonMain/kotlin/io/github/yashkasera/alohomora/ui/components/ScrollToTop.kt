@@ -198,6 +198,7 @@ private fun BoxScope.ScrollToTopButton(
         exit = fadeOut() + scaleOut(targetScale = 0.8f),
         modifier = modifier
             .align(Alignment.BottomEnd)
+            .padding(bottom = LocalBottomInset.current)
             .padding(MaterialTheme.dimens.margin.xxl)
             .testTag(AlohomoraTestTags.Chrome.SCROLL_TO_TOP),
     ) {

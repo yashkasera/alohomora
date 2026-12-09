@@ -17,7 +17,6 @@ import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +45,7 @@ import io.github.yashkasera.alohomora.ui.theme.AppTheme
 import io.github.yashkasera.alohomora.ui.theme.dimens
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import io.github.yashkasera.alohomora.presentation.ui.components.ConsoleScaffold
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -63,7 +63,7 @@ internal fun TrafficDetailsScreen(
     if (trafficEntry == null) {
         // Inside the normal chrome: reached from the notification after a clear, the bare text had
         // no way back.
-        Scaffold(
+        ConsoleScaffold(
             topBar = {
                 AlohomoraTopBar(
                     title = "Traffic",
@@ -89,7 +89,7 @@ internal fun TrafficDetailsScreen(
         return
     }
 
-    Scaffold(
+    ConsoleScaffold(
         snackbarHost = { SnackbarHost(clipboardCopy.snackbarHostState) },
         topBar = {
             AlohomoraTopBar(

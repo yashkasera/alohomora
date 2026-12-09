@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +52,7 @@ import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
 import io.github.yashkasera.alohomora.ui.theme.dimens
 import org.koin.compose.viewmodel.koinViewModel
+import io.github.yashkasera.alohomora.presentation.ui.components.ConsoleScaffold
 
 internal data class OverviewModule(
     val title: String,
@@ -214,24 +214,16 @@ internal fun OverviewScreen(
 
     val lazyGridState = rememberLazyGridState()
 
-    Scaffold { insets ->
-        // The bottom inset goes inside the grid, so cards scroll under the home indicator rather
-        // than stopping at a blank band above it.
-        val edge = MaterialTheme.dimens.margin.xl
+    ConsoleScaffold { padding ->
         LazyVerticalGrid(
             modifier = Modifier
-                .padding(top = insets.calculateTopPadding())
+                .padding(padding)
                 .fillMaxSize()
                 .testTag(AlohomoraTestTags.Overview.GRID),
             columns = ModuleGridCells,
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
-            contentPadding = PaddingValues(
-                start = edge,
-                top = edge,
-                end = edge,
-                bottom = edge + insets.calculateBottomPadding(),
-            ),
+            contentPadding = PaddingValues(MaterialTheme.dimens.margin.xl),
             state = lazyGridState,
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {

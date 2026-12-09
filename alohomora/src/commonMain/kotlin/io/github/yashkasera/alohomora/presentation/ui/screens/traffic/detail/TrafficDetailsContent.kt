@@ -82,6 +82,7 @@ import io.github.yashkasera.alohomora.ui.theme.dimens
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.launch
+import io.github.yashkasera.alohomora.ui.components.LocalBottomInset
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -132,7 +133,8 @@ internal fun TrafficDetailsContent(
                             .fillMaxSize()
                             .verticalScroll(overviewScrollState)
                             .padding(horizontal = MaterialTheme.dimens.margin.md)
-                            .padding(top = MaterialTheme.dimens.margin.md),
+                            .padding(top = MaterialTheme.dimens.margin.md)
+                            .padding(bottom = LocalBottomInset.current),
                     ) {
                         OverviewTab(entry = trace)
                     }
@@ -144,7 +146,8 @@ internal fun TrafficDetailsContent(
                             .fillMaxSize()
                             .verticalScroll(requestScrollState)
                             .padding(horizontal = MaterialTheme.dimens.margin.md)
-                            .padding(top = MaterialTheme.dimens.margin.md),
+                            .padding(top = MaterialTheme.dimens.margin.md)
+                            .padding(bottom = LocalBottomInset.current),
                     ) {
                         RequestTab(trace = trace, onCopy = onCopy)
                     }
@@ -392,7 +395,7 @@ private fun ResponseTab(
         CapturedBodyView(
             state = bodyState,
             listState = listState,
-            modifier = Modifier.padding(bottom = MaterialTheme.dimens.margin.md),
+            modifier = Modifier.padding(bottom = MaterialTheme.dimens.margin.md + LocalBottomInset.current),
         )
     }
 }

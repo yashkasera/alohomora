@@ -39,7 +39,7 @@ object AlohomoraBottomSheetDefaults {
     val tonalElevation: Dp = 0.dp
 
     /** The default height for the drag handle. */
-    val dragHandleHeight: Dp = 24.dp
+    val dragHandleHeight: Dp = 4.dp
 
     /** The default width for the drag handle. */
     val dragHandleWidth: Dp = 32.dp
@@ -111,28 +111,7 @@ fun AlohomoraBottomSheetModal(
         containerColor = containerColor,
         contentColor = contentColor,
         tonalElevation = tonalElevation,
-        dragHandle = {
-            if (dragHandle.visible) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(dragHandle.height)
-                        .padding(vertical = MaterialTheme.dimens.margin.md),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(dragHandle.width)
-                            .height(dragHandle.height)
-                            .background(
-                                color = dragHandle.color
-                                    ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(dragHandle.cornerRadius),
-                            ),
-                    )
-                }
-            }
-        },
+        dragHandle = { SheetDragHandle(dragHandle) },
     ) {
         Column(
             modifier = Modifier
@@ -171,28 +150,7 @@ fun AlohomoraBottomSheetModal(
         containerColor = containerColor,
         contentColor = contentColor,
         tonalElevation = tonalElevation,
-        dragHandle = {
-            if (dragHandle.visible) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(dragHandle.height)
-                        .padding(vertical = MaterialTheme.dimens.margin.md),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(dragHandle.width)
-                            .height(dragHandle.height)
-                            .background(
-                                color = dragHandle.color
-                                    ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(dragHandle.cornerRadius),
-                            ),
-                    )
-                }
-            }
-        },
+        dragHandle = { SheetDragHandle(dragHandle) },
     ) {
         Column(
             modifier = Modifier
@@ -200,6 +158,25 @@ fun AlohomoraBottomSheetModal(
                 .padding(horizontal = horizontalPadding)
                 .padding(bottom = bottomPadding),
             content = content,
+        )
+    }
+}
+
+@Composable
+private fun SheetDragHandle(config: DragHandleConfig) {
+    if (!config.visible) return
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.dimens.margin.md),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(config.width)
+                .height(config.height)
+                .background(
+                    color = config.color ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    shape = RoundedCornerShape(config.cornerRadius),
+                ),
         )
     }
 }

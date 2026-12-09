@@ -15,14 +15,14 @@ import io.github.yashkasera.alohomora.ui.theme.dimens
  */
 fun LazyListScope.fabClearanceItem() {
     item(key = FAB_CLEARANCE_KEY) {
-        Spacer(Modifier.height(MaterialTheme.dimens.margin.fab))
+        Spacer(Modifier.height(MaterialTheme.dimens.margin.fab + LocalBottomInset.current))
     }
 }
 
 /** Grid counterpart of [fabClearanceItem]; spans the full row so it always sits below the content. */
 fun LazyGridScope.fabClearanceItem() {
     item(key = FAB_CLEARANCE_KEY, span = { GridItemSpan(maxLineSpan) }) {
-        Spacer(Modifier.height(MaterialTheme.dimens.margin.fab))
+        Spacer(Modifier.height(MaterialTheme.dimens.margin.fab + LocalBottomInset.current))
     }
 }
 
