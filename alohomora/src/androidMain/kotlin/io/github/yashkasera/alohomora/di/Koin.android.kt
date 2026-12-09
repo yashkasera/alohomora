@@ -23,6 +23,7 @@ import io.github.yashkasera.alohomora.devtools.RepositoryCacheInspector
 import io.github.yashkasera.alohomora.domain.repository.CacheRepository
 import io.github.yashkasera.alohomora.domain.repository.DatabaseRepository
 import io.github.yashkasera.alohomora.presentation.ui.screens.navigation.NavigationHistoryViewModel
+import io.github.yashkasera.alohomora.data.datasource.local.TrafficDao
 import io.github.yashkasera.alohomora.traffic.TrafficNotificationCallback
 import io.github.yashkasera.alohomora.traffic.TrafficNotificationHelper
 import io.github.yashkasera.alohomora.utils.share.ShareManager
@@ -43,9 +44,13 @@ internal actual val platformModule = module {
     single<DevToolsTrustStore> { AndroidTrustStore(androidContext()) }
     single<DebugConfigStore> { AndroidDebugConfigStore(androidContext()) }
     single { ShareManager(androidContext()) }
-    single { TrafficNotificationHelper(androidContext()) }
+    single {
+        val dao = get<TrafficDao>()
+        TrafficNotificationHelper(androidContext()) { limit -> dao.getLatestSummaries(limit) }
+    }
     single<TrafficNotificationCallback> {
-        TrafficNotificationCallback { latest -> get<TrafficNotificationHelper>().showLatest(latest) }
+        val helper = get<TrafficNotificationHelper>()
+        TrafficNotificationCallback(helper::requestUpdate)
     }
     single<DatabaseRepository> {
         val accessor = PlatformDatabaseAccessor()

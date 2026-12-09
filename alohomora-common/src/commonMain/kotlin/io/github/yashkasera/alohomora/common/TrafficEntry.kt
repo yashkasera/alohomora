@@ -63,6 +63,13 @@ data class TrafficEntry(
 
     fun isSuccessful(): Boolean = status in 200..299
 
+    /** No status yet: the request is still in flight. */
+    fun isPending(): Boolean = status == null
+
+    // The one definition of "failed" for every console and MCP; TrafficDao.observeUnviewedFailed
+    // repeats it in SQL. 3xx is not a failure, and neither is a request still in flight.
+    fun isFailed(): Boolean = status.let { it != null && (it < 100 || it >= 400) }
+
     fun isMocked(): Boolean = mockedBy != null
 
     fun pathWithQuery(): String = "$path${if (query.isNullOrEmpty()) "" else "?$query"}"
@@ -208,6 +215,11 @@ data class TrafficEntry(
 
     companion object {
         const val UNABLE_PARSE_MESSAGE = "Cannot parse body"
+
+        /** Status for a request that got no HTTP response at all; gRPC and Flutter hosts use it too. */
+        const val STATUS_NO_RESPONSE = -1
+
+        const val CANCELED_MESSAGE = "Canceled"
     }
 }
 

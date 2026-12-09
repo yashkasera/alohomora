@@ -20,7 +20,7 @@ import okio.Buffer
  * OkHttp interceptor that records traffic into Alohomora.
  *
  * Governing rule: **instrumentation must never change the outcome of the host app's
- * request.** `chain.proceed` is therefore called outside any try/catch of ours, every
+ * request.** An exception from `chain.proceed` is recorded and rethrown unchanged, every
  * capture step is individually failure-tolerant, and no exception raised by this class is
  * allowed to propagate to the caller.
  */
@@ -98,9 +98,15 @@ class TrafficInterceptor(
                 .build()
         }
 
-        // Outside every try/catch of ours: the host app's request and any IOException it
-        // raises must reach the caller exactly as if this interceptor were absent.
-        var response = chain.proceed(request)
+        // The catch only records and rethrows the same instance, so the caller still sees exactly
+        // what it would without this interceptor. Unrecorded, the row stayed pending forever.
+        val sentAtNanos = System.nanoTime()
+        var response = try {
+            chain.proceed(request)
+        } catch (failure: Throwable) {
+            if (trace != null) recordFailure(trace, failure, chain.call().isCanceled(), sentAtNanos)
+            throw failure
+        }
 
         if (trace == null) return response
 
@@ -197,6 +203,19 @@ class TrafficInterceptor(
         val truncated: Boolean = false,
         val base64: String? = null,
     )
+
+    private fun recordFailure(trace: TrafficEntry, failure: Throwable, canceled: Boolean, sentAtNanos: Long) {
+        runCatching {
+            trace.status = TrafficEntry.STATUS_NO_RESPONSE
+            trace.message = if (canceled) {
+                TrafficEntry.CANCELED_MESSAGE
+            } else {
+                "${failure.javaClass.simpleName}: ${failure.message.orEmpty()}"
+            }
+            trace.duration = (System.nanoTime() - sentAtNanos) / 1_000_000
+            collector.onResponseReceived(trace)
+        }.onFailure { it.logCaptureFailure("failure") }
+    }
 
     private fun Throwable.logCaptureFailure(stage: String) {
         println("[Alohomora] Failed to capture $stage trace: $message")

@@ -57,6 +57,10 @@ class TrafficInterceptorBinaryBodyTest {
         override fun countMatching(query: String, method: String): Flow<Long> = emptyFlow()
         override suspend fun markAsViewed(id: String) = Unit
         override fun observeUnviewedFailed(limit: Int): Flow<List<TrafficEntry>> = emptyFlow()
+        override suspend fun insertIfAbsent(item: TrafficEntry): Long = insert(item)
+        override suspend fun getLatestSummaries(limit: Int): List<TrafficEntry> = emptyList()
+        override fun countUnviewedFailed(): Flow<Long> = emptyFlow()
+        override suspend fun markAllFailedAsViewed() = Unit
     }
 
     private val dao = RecordingTrafficDao()

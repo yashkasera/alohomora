@@ -15,24 +15,47 @@ import androidx.core.app.NotificationManagerCompat
 import io.github.yashkasera.alohomora.DevToolsActivity
 import io.github.yashkasera.alohomora.R
 import io.github.yashkasera.alohomora.common.TrafficEntry
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal class TrafficNotificationHelper(
     private val context: Context,
+    private val loadLatest: suspend (limit: Int) -> List<TrafficEntry>,
 ) {
+    // Conflated, and drained at most once per interval: a startup burst of 30 requests becomes one
+    // or two posts instead of 30 DB reads and binder calls, and stays under the system's
+    // per-app notification rate limit, which silently drops updates above it.
+    private val updates = Channel<Unit>(Channel.CONFLATED)
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             ensureChannel()
         }
+        scope.launch {
+            for (ignored in updates) {
+                runCatching { showLatest(loadLatest(MAX_LINES)) }
+                    .onFailure { println("[Alohomora] Failed to post traffic notification: ${it.message}") }
+                delay(MIN_UPDATE_INTERVAL_MILLIS)
+            }
+        }
     }
 
-    suspend fun showLatest(items: List<TrafficEntry>) = withContext(Dispatchers.Main) {
+    fun requestUpdate() {
+        updates.trySend(Unit)
+    }
+
+    private fun showLatest(items: List<TrafficEntry>) {
+        if (items.isEmpty()) return
         if (ActivityCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) != PackageManager.PERMISSION_GRANTED
-        ) return@withContext
+        ) return
 
         val summaries = items
             .take(MAX_LINES)
@@ -47,13 +70,13 @@ internal class TrafficNotificationHelper(
 
         val style = NotificationCompat.InboxStyle().also { inbox ->
             summaries.forEach { inbox.addLine(it) }
-            inbox.setSummaryText("${summaries.size} latest traces")
+            inbox.setSummaryText("${summaries.size} latest requests")
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_alohomora)
-            .setContentTitle("Latest network traces")
-            .setContentText(summaries.firstOrNull() ?: "No recent traces")
+            .setContentTitle("Latest traffic")
+            .setContentText(summaries.first())
             .setStyle(style)
             .setContentIntent(createContentIntent())
             .addAction(0, "Clear", createClearIntent())
@@ -72,10 +95,10 @@ internal class TrafficNotificationHelper(
 
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Network traces",
+            "Traffic",
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Shows recent network traces"
+            description = "Shows recent traffic"
         }
         manager.createNotificationChannel(channel)
     }
@@ -105,9 +128,11 @@ internal class TrafficNotificationHelper(
     }
 
     companion object {
+        // Kept from when traffic was called traces: renaming it would orphan the old channel.
         const val CHANNEL_ID = "alohomora_traces"
         const val NOTIFICATION_ID = 41024
         private const val MAX_LINES = 5
+        private const val MIN_UPDATE_INTERVAL_MILLIS = 1_000L
         private const val REQUEST_CODE = 41025
         private const val CLEAR_REQUEST_CODE = 41026
 
