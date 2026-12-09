@@ -8,6 +8,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -79,12 +81,21 @@ fun DatabasePanel(databaseViewModel: DatabaseViewModel) {
     }
 
     var expandedDb by remember { mutableStateOf<String?>(null) }
+    // A table can already be open when the panel appears (it outlives section switches), so show
+    // its database expanded instead of a collapsed tree beside an unexplained grid.
+    LaunchedEffect(tableSnapshot?.databaseName) {
+        val db = tableSnapshot?.databaseName ?: return@LaunchedEffect
+        if (expandedDb == null) {
+            expandedDb = db
+            if (schema?.databaseName != db) databaseViewModel.selectDatabase(db)
+        }
+    }
     var sidebarFraction by remember { mutableFloatStateOf(SIDEBAR_DEFAULT) }
 
     Scaffold(
         topBar = {
             AlohomoraTopBar(
-                title = "Databases",
+                title = "Database",
                 layout = TopBarLayout.START_ALIGNED,
                 subtitle = buildSubtitle(databases.size, tables.size, tableSnapshot?.rows?.size),
             )
@@ -209,6 +220,14 @@ fun DatabasePanel(databaseViewModel: DatabaseViewModel) {
                             subtitle = "Pick a database and table from the sidebar to browse rows.",
                         )
                     } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm)) {
+                        Text(
+                            text = listOfNotNull(tableSnapshot.databaseName, tableSnapshot.name).joinToString(" › "),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         AlohomoraTable(
                             columns = columns,
                             rows = tableSnapshot.rows,
@@ -230,6 +249,7 @@ fun DatabasePanel(databaseViewModel: DatabaseViewModel) {
                                 )
                             },
                         )
+                        }
                     }
                 }
             }
@@ -272,7 +292,7 @@ private fun DatabaseHeader(
             text = name,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )

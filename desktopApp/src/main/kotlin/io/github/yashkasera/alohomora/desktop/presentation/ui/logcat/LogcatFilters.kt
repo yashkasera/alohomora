@@ -30,6 +30,7 @@ import io.github.yashkasera.alohomora.ui.components.AlohomoraDropdownMenu
 import io.github.yashkasera.alohomora.ui.components.AlohomoraDropdownMenuItem
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilledButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilterChip
+import io.github.yashkasera.alohomora.ui.components.AlohomoraOutlinedButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTextField
 import io.github.yashkasera.alohomora.ui.theme.dimens
 
@@ -51,23 +52,25 @@ fun LogcatFilters(
     Column {
         Row {
             LogLevel.entries.forEach { level ->
-                val selected = filterState.enabledLevels.contains(level)
-                val containerColor = if (selected) {
-                    levelColor(level)
+                // Off is outlined, not a grey fill: Verbose's own colour is grey, so a filled
+                // off state looked identical to Verbose switched on.
+                if (filterState.enabledLevels.contains(level)) {
+                    AlohomoraFilledButton(
+                        text = level.shortName,
+                        onClick = { onToggleLevel(level) },
+                        containerColor = levelColor(level),
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        size = AlohomoraButtonSize.SMALL,
+                        uppercase = false,
+                    )
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant
+                    AlohomoraOutlinedButton(
+                        text = level.shortName,
+                        onClick = { onToggleLevel(level) },
+                        size = AlohomoraButtonSize.SMALL,
+                        uppercase = false,
+                    )
                 }
-                val contentColor = if (selected)
-                    MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.inversePrimary
-                AlohomoraFilledButton(
-                    text = level.shortName,
-                    onClick = { onToggleLevel(level) },
-                    containerColor = containerColor,
-                    contentColor = contentColor,
-                    size = AlohomoraButtonSize.SMALL,
-                    uppercase = false,
-                )
                 Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.sm))
             }
         }
