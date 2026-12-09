@@ -33,6 +33,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -55,7 +56,9 @@ import io.github.yashkasera.alohomora.ui.icons.ChevronsDownUp
 import io.github.yashkasera.alohomora.ui.icons.ChevronsUpDown
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.theme.dimens
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
@@ -72,14 +75,17 @@ fun JsonTreeView(
     // *previous* JSON. Silent, and indistinguishable from the device having sent the wrong body.
     // The expansion state is keyed too: it indexes into `tree`, so keeping it across a new document
     // would expand unrelated nodes.
-    val element: JsonElement? = remember(json) {
-        try {
-            Json.parseToJsonElement(json)
-        } catch (e: Exception) {
-            null
-        }
+    // Bodies run to 1 MB, and parsing plus tree building one in composition froze the frame. Small
+    // ones stay inline so the first frame already shows them; a background result is only used for
+    // the `json` it was parsed from.
+    val parseInline = json.length <= INLINE_PARSE_CHARS
+    val inlineParsed = remember(json) { if (parseInline) ParsedJson.of(json) else null }
+    val backgroundParsed by produceState<ParsedJson?>(null, json) {
+        if (!parseInline) value = withContext(Dispatchers.Default) { ParsedJson.of(json) }
     }
-    val tree = remember(element) { element?.let(JsonTreeBuilder::build) }
+    val parsed = inlineParsed ?: backgroundParsed?.takeIf { it.source == json }
+    val element: JsonElement? = parsed?.element
+    val tree = parsed?.tree
     val visibleState = remember(tree) { tree?.let { VisibleTreeState(it, expandAll = true) } }
 
     var query by remember(json) { mutableStateOf("") }
@@ -89,7 +95,8 @@ fun JsonTreeView(
     var index by remember(json) { mutableStateOf(0) }
 
     val selectAll = rememberSelectAllState(json)
-    val fullText = remember(element, json) { element?.let(prettyJson::encodeToString) ?: json }
+    // Only Ctrl+A reads this, so it is built then rather than for every body opened.
+    val fullText = { element?.let(prettyJson::encodeToString) ?: json }
 
     // A lazy list disposes rows as they scroll away, which drops them from a drag selection and
     // stops Compose auto-scrolling the drag. Composing every row costs memory, so it is opt-in and capped.
@@ -192,7 +199,7 @@ fun JsonTreeView(
                 SelectionContainer(
                     modifier = Modifier
                         .weight(1f)
-                        .selectAllShortcut(selectAll) { fullText },
+                        .selectAllShortcut(selectAll, fullText),
                 ) {
                     if (composeAllRows && visibleState != null && tree != null) {
                         Column(
@@ -241,10 +248,18 @@ fun JsonTreeView(
                             }
                         } ?: run {
                             item {
-                                AlohomoraCodeBlock(
-                                    content = json,
-                                    isScrollable = false,
-                                )
+                                if (parsed == null) {
+                                    Text(
+                                        text = "Formatting…",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                } else {
+                                    AlohomoraCodeBlock(
+                                        content = json,
+                                        isScrollable = false,
+                                    )
+                                }
                             }
                         }
                     }
@@ -319,6 +334,21 @@ internal fun <A, B, C, T> T.guardLetCompose(
         action(a, b, c)
     }
     return
+}
+
+private const val INLINE_PARSE_CHARS = 64_000
+
+private class ParsedJson(val source: String, val element: JsonElement?, val tree: JsonTree?) {
+    companion object {
+        fun of(json: String): ParsedJson {
+            val element = try {
+                Json.parseToJsonElement(json)
+            } catch (e: Exception) {
+                null
+            }
+            return ParsedJson(json, element, element?.let(JsonTreeBuilder::build))
+        }
+    }
 }
 
 private val prettyJson = Json {
