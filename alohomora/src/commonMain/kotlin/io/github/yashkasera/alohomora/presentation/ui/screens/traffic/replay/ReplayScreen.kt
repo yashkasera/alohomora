@@ -327,7 +327,9 @@ private fun EditorContent(
 ) {
     val isJsonContent = state.contentType.orEmpty().contains("json", ignoreCase = true)
     var bodyMode by remember { mutableStateOf(if (isJsonContent) BodyMode.JSON else BodyMode.TEXT) }
-    val jsonBodyState = remember { JsonEditorState(state.body) }
+    // Without onTextChange, edits made in JSON mode never reached the view model and Send replayed
+    // the original body.
+    val jsonBodyState = remember { JsonEditorState(state.body, onTextChange = onBodyChange) }
     var textBody by remember { mutableStateOf(state.body) }
 
     Column(
