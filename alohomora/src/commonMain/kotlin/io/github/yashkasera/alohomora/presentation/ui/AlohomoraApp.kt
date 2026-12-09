@@ -2,6 +2,7 @@ package io.github.yashkasera.alohomora.presentation.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +38,14 @@ internal fun AlohomoraApp(
         ) {
             AppTheme {
                 onThemeChanged(LocalThemeIsDark.current.value)
-                Box(Modifier.consumeWindowInsets(hostConsumedInsets()).dismissKeyboardOnTapOutside()) {
+                // The one place the console makes room for the keyboard. Android pairs it with adjustResize:
+                // adjustPan also moved the window, so a field rose by twice the keyboard height.
+                Box(
+                    Modifier
+                        .consumeWindowInsets(hostConsumedInsets())
+                        .imePadding()
+                        .dismissKeyboardOnTapOutside(),
+                ) {
                     AlohomoraNavHost(destination = destination, onClose = onClose)
                 }
             }

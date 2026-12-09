@@ -214,16 +214,24 @@ internal fun OverviewScreen(
 
     val lazyGridState = rememberLazyGridState()
 
-    Scaffold {
+    Scaffold { insets ->
+        // The bottom inset goes inside the grid, so cards scroll under the home indicator rather
+        // than stopping at a blank band above it.
+        val edge = MaterialTheme.dimens.margin.xl
         LazyVerticalGrid(
             modifier = Modifier
-                .padding(it)
+                .padding(top = insets.calculateTopPadding())
                 .fillMaxSize()
                 .testTag(AlohomoraTestTags.Overview.GRID),
             columns = ModuleGridCells,
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
-            contentPadding = PaddingValues(MaterialTheme.dimens.margin.xl),
+            contentPadding = PaddingValues(
+                start = edge,
+                top = edge,
+                end = edge,
+                bottom = edge + insets.calculateBottomPadding(),
+            ),
             state = lazyGridState,
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {

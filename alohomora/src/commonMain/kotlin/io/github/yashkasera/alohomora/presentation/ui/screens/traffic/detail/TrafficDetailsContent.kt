@@ -345,15 +345,14 @@ private fun ResponseTab(
     val responseFormat = detectFormatFromContentType(trace.responseContentType)
     val bodyState = trace.responseBodyState()
 
-    BoxWithConstraints(modifier = modifier) {
-        // Headers get at most this share of the tab so the body below them is always reachable.
-        val headersMaxHeight = maxHeight * 0.45f
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = MaterialTheme.dimens.margin.md)
-                .padding(bottom = MaterialTheme.dimens.margin.md),
-        ) {
+    val copyableBody = when (bodyState) {
+        is CapturedBodyState.Json -> bodyState.text
+        is CapturedBodyState.Text -> bodyState.text
+        else -> null
+    }
+    CollapsingHeaderLayout(
+        modifier = modifier.padding(horizontal = MaterialTheme.dimens.margin.md),
+        header = {
             ResponseMetadata(
                 statusCode = trace.status,
                 statusText = trace.statusText(),
@@ -374,21 +373,9 @@ private fun ResponseTab(
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    AlohomoraHeaderList(
-                        headers = headers,
-                        onCopyHeader = onCopy,
-                        modifier = Modifier
-                            .heightIn(max = headersMaxHeight)
-                            .verticalScroll(rememberScrollState()),
-                    )
+                    AlohomoraHeaderList(headers = headers, onCopyHeader = onCopy)
                 }
                 Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-            }
-
-            val copyableBody = when (bodyState) {
-                is CapturedBodyState.Json -> bodyState.text
-                is CapturedBodyState.Text -> bodyState.text
-                else -> null
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.dimens.margin.xs),
@@ -400,12 +387,13 @@ private fun ResponseTab(
                 }
             }
             Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
-            CapturedBodyView(
-                state = bodyState,
-                listState = listState,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-        }
+        },
+    ) {
+        CapturedBodyView(
+            state = bodyState,
+            listState = listState,
+            modifier = Modifier.padding(bottom = MaterialTheme.dimens.margin.md),
+        )
     }
 }
 
