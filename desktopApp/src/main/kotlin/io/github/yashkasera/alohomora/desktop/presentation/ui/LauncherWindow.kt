@@ -609,6 +609,7 @@ private fun DeviceSelectContent(
                                 modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                             )
                         },
+                        uppercase = false,
                     )
                 }
             }
@@ -689,19 +690,21 @@ private fun DeviceSelectContent(
                     },
                     onClick = onRefresh,
                     size = AlohomoraButtonSize.SMALL,
+                    uppercase = false,
                 )
             }
 
             if (onlineDevices.isEmpty()) {
                 EmptyState(
                     icon = Icons.HardDrive,
-                    title = "No devices found",
-                    subtitle = "Connect a device via USB and refresh",
+                    title = "No device connected",
+                    subtitle = "Connect an Android device over USB or adb tcpip, or an iPhone over USB, then refresh.",
                     modifier = Modifier.weight(1f),
                     action = {
                         AlohomoraOutlinedButton(
-                            text = "Refresh Devices",
+                            text = "Refresh devices",
                             onClick = onRefresh,
+                            uppercase = false,
                         )
                     },
                 )
@@ -731,6 +734,7 @@ private fun DeviceSelectContent(
                             modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                         )
                     },
+                    uppercase = false,
                 )
             }
         }
@@ -891,6 +895,7 @@ private fun ConnectingContent(
                     text = "Cancel",
                     size = AlohomoraButtonSize.SMALL,
                     onClick = onCancel,
+                    uppercase = false,
                 )
             }
         }
@@ -1042,12 +1047,12 @@ private fun AuthOtpContent(
                 }
 
                 Text(
-                    "Authentication Required",
+                    "Authentication required",
                     style = MaterialTheme.typography.headlineSmall,
                 )
 
                 Text(
-                    "Enter the 4-digit code shown on your device.",
+                    "Enter the 4-digit code shown on the device.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.secondary,
                 )
@@ -1060,15 +1065,15 @@ private fun AuthOtpContent(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md)) {
                     AlohomoraFilledButton(
-                        text = "Confirm",
+                        text = "Connect",
                         onClick = onConfirm,
                         enabled = otpInput.length == OTP_LENGTH,
                         uppercase = false,
                     )
                     AlohomoraOutlinedButton(
                         text = "Cancel",
-                        size = AlohomoraButtonSize.SMALL,
                         onClick = onCancel,
+                        uppercase = false,
                     )
                 }
             }
@@ -1393,6 +1398,7 @@ private fun WirelessPairingDialog(
                                     }
                                 }
                             },
+                            uppercase = false,
                         )
                     } else {
                         Text(
@@ -1446,6 +1452,7 @@ private fun WirelessPairingDialog(
                             busy = false
                         }
                     },
+                    uppercase = false,
                 )
 
                 else -> AlohomoraTextButton(
@@ -1462,11 +1469,12 @@ private fun WirelessPairingDialog(
                             if (err == null) onConnected(host, port) else error = err
                         }
                     },
+                    uppercase = false,
                 )
             }
         },
         dismissButton = {
-            AlohomoraTextButton(text = "Cancel", enabled = !busy, onClick = onDismiss)
+            AlohomoraTextButton(text = "Cancel", enabled = !busy, onClick = onDismiss, uppercase = false)
         },
     )
 }
