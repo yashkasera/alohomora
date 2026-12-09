@@ -28,12 +28,13 @@ import kotlinx.serialization.json.long
 class AlohomoraMcpToolDataTest {
 
     @Test
-    fun `list_traffic failedOnly keeps only non-2xx`() {
+    fun `list_traffic failedOnly keeps 4xx 5xx and no response`() {
         val repo = FakeDevToolsRepository().apply {
             traffic.value = listOf(
                 entry("1", status = 200, method = "GET", host = "api.example.com"),
                 entry("2", status = 500, method = "POST", host = "api.example.com"),
                 entry("3", status = 404, method = "GET", host = "cdn.example.com"),
+                entry("4", status = TrafficEntry.STATUS_NO_RESPONSE, method = "GET", host = "api.example.com"),
             )
         }
 
@@ -45,12 +46,45 @@ class AlohomoraMcpToolDataTest {
             failedOnly = false,
             limit = 100,
         )
-        assertEquals(3, all.jsonArray.size)
+        assertEquals(4, all.jsonArray.size)
 
         val failed =
             AlohomoraMcpToolData.listTraffic(repo, null, null, null, failedOnly = true, limit = 100)
         val statuses = failed.jsonArray.map { it.jsonObject["status"]!!.jsonPrimitive.int }.toSet()
-        assertEquals(setOf(500, 404), statuses)
+        assertEquals(setOf(500, 404, TrafficEntry.STATUS_NO_RESPONSE), statuses)
+    }
+
+    @Test
+    fun `list tools return the newest items when limited`() {
+        // The stores hold newest-first; reversing them made limit return the oldest.
+        val events = listOf(
+            Event(id = 3, name = "c", properties = null, time = 3),
+            Event(id = 2, name = "b", properties = null, time = 2),
+            Event(id = 1, name = "a", properties = null, time = 1),
+        )
+        val repo = FakeDevToolsRepository(events = events).apply {
+            traffic.value = listOf(
+                entry("3", status = 200, method = "GET", host = "api.example.com"),
+                entry("2", status = 200, method = "GET", host = "api.example.com"),
+                entry("1", status = 200, method = "GET", host = "api.example.com"),
+            )
+            errors.value = listOf(
+                Error(id = 3, reason = "C: x", stackTrace = "", place = "p", time = 3),
+                Error(id = 2, reason = "B: x", stackTrace = "", place = "p", time = 2),
+            )
+        }
+
+        val traffic = AlohomoraMcpToolData.listTraffic(repo, null, null, null, false, limit = 2)
+        assertEquals(listOf("3", "2"), traffic.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content })
+
+        val search = AlohomoraMcpToolData.searchTraffic(repo, "things", limit = 1)
+        assertEquals("3", search.jsonArray.single().jsonObject["id"]!!.jsonPrimitive.content)
+
+        val newestEvent = AlohomoraMcpToolData.listEvents(repo, null, limit = 1)
+        assertEquals("c", newestEvent.jsonArray.single().jsonObject["name"]!!.jsonPrimitive.content)
+
+        val errors = AlohomoraMcpToolData.listErrors(repo, limit = 1)
+        assertEquals(3L, errors.jsonArray.single().jsonObject["id"]!!.jsonPrimitive.long)
     }
 
     @Test

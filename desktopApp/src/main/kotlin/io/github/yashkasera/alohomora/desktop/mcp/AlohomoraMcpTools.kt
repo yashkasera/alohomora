@@ -80,7 +80,7 @@ fun registerAlohomoraTools(
 
     server.addTool(
         "get_attention",
-        "What is wrong right now: unviewed errors plus failed (non-2xx) traffic, newest first. The best " +
+        "What is wrong right now: unviewed errors plus failed traffic (4xx/5xx or no response), newest first. The best " +
             "entry point when asked why something is broken.",
         deviceOnlySchema(),
     ) { request ->
@@ -461,7 +461,6 @@ internal object AlohomoraMcpToolData {
         limit: Int,
     ): JsonElement {
         val entries = repo.traffic.value
-            .asReversed()
             .asSequence()
             .filter { status == null || it.status == status }
             .filter { method == null || it.method.equals(method, ignoreCase = true) }
@@ -498,7 +497,7 @@ internal object AlohomoraMcpToolData {
     }
 
     fun listErrors(repo: DevToolsRepository, limit: Int): JsonElement {
-        val errors = repo.errors.value.asReversed().take(limit.coerceAtLeast(0))
+        val errors = repo.errors.value.take(limit.coerceAtLeast(0))
         return buildJsonArray {
             errors.forEach { error ->
                 add(
@@ -545,7 +544,6 @@ internal object AlohomoraMcpToolData {
 
     fun listEvents(repo: DevToolsRepository, name: String?, limit: Int): JsonElement {
         val events = repo.events.value
-            .asReversed()
             .filter { name == null || it.name.contains(name, ignoreCase = true) }
             .take(limit.coerceAtLeast(0))
         return buildJsonArray { events.forEach { add(it.toJson()) } }
@@ -640,7 +638,6 @@ internal object AlohomoraMcpToolData {
     ): JsonElement {
         val q = query.lowercase()
         val entries = repo.traffic.value
-            .asReversed()
             .filter { it.matchesQuery(q) }
             .take(limit.coerceAtLeast(0))
         return buildJsonArray { entries.forEach { add(it.toSummaryJson()) } }
