@@ -571,8 +571,8 @@ class DevToolsRepositoryImpl(
                 message.token?.let { DesktopTrustPrefs.save(_currentDeviceId.value, it) }
                 val current = _state.value
                 if (current is DevToolsConnection.AwaitingAuth) {
+                    // No snapshot request: every released device sends one right after AUTH_SUCCESS.
                     _state.value = DevToolsConnection.Connected(current.host, current.port)
-                    scope.launch { sendMessage(RequestInitialStateMessage()) }
                 }
             }
 
@@ -739,6 +739,9 @@ class DevToolsRepositoryImpl(
         _vpnState.value = VpnThrottleState.OFF
         eventStore.clear()
         trafficStore.clear()
+        errorStore.clear()
+        spanStore.clear()
+        spanStore.setCaptureSupported(false)
         databaseStore.clear()
         cacheStore.clear()
         featureFlagStore.clear()
