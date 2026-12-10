@@ -87,7 +87,7 @@ fun DatabasePanel(databaseViewModel: DatabaseViewModel) {
         val db = tableSnapshot?.databaseName ?: return@LaunchedEffect
         if (expandedDb == null) {
             expandedDb = db
-            if (schema?.databaseName != db) databaseViewModel.selectDatabase(db)
+            if (schema?.databaseName != db) databaseViewModel.loadSchema(db)
         }
     }
     var sidebarFraction by remember { mutableFloatStateOf(SIDEBAR_DEFAULT) }

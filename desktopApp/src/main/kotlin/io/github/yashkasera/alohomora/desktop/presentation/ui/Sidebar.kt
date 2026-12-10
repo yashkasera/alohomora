@@ -255,7 +255,8 @@ private fun SidebarConnectionCard(
                 val connectionText = when (connection) {
                     DevToolsConnection.Disconnected -> "Disconnected"
                     is DevToolsConnection.Connecting -> "Connecting ${connection.host}:${connection.port}"
-                    is DevToolsConnection.AwaitingAuth -> "Waiting for OTP"
+                    is DevToolsConnection.AwaitingAuth ->
+                        if (connection.otpRequired) "Waiting for OTP" else "Authenticating…"
                     is DevToolsConnection.Connected -> "Connected"
                     is DevToolsConnection.Reconnecting -> "Reconnecting (${connection.attempt})"
 
@@ -323,7 +324,12 @@ private fun SidebarConnectionCard(
                     }
                 }
             }
-            if (connection is DevToolsConnection.Disconnected || connection is DevToolsConnection.Failed) {
+            // A suspended iOS app accepts from its listen backlog and never answers the probe, so a
+            // session can sit in AwaitingAuth with no prompt; it needs a way out too.
+            val stuckAuthenticating = connection is DevToolsConnection.AwaitingAuth && !connection.otpRequired
+            if (connection is DevToolsConnection.Disconnected || connection is DevToolsConnection.Failed ||
+                stuckAuthenticating
+            ) {
                 AlohomoraOutlinedButton(
                     text = "Reconnect",
                     onClick = onReconnect,

@@ -1,5 +1,10 @@
 package io.github.yashkasera.alohomora.desktop.data.devtools
 
+import kotlin.coroutines.cancellation.CancellationException
+import java.nio.channels.SocketChannel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.runInterruptible
 import io.github.yashkasera.alohomora.common.DevToolsMessage
 import io.github.yashkasera.alohomora.common.DevToolsProtocol
 import io.github.yashkasera.alohomora.common.EnvelopeRead
@@ -35,21 +40,33 @@ open class DevToolsRemoteDataSource(
      *
      * @param usbmuxDeviceId usbmuxd's numeric device handle (not the serial).
      */
-    open suspend fun connectOverUsbmux(usbmuxDeviceId: Int, port: Int): DevToolsSocket =
-        withContext(Dispatchers.IO) {
-            val channel = try {
-                usbmux.connect(usbmuxDeviceId, port)
-            } catch (e: UsbmuxTimeoutException) {
-                error(
-                    "${e.message}. A Wi-Fi-paired iPhone that is locked or off the network " +
-                        "stalls here; connect it over USB.",
-                )
+    open suspend fun connectOverUsbmux(usbmuxDeviceId: Int, port: Int): DevToolsSocket {
+        // A channel opened just as the caller cancels would otherwise be dropped unclosed, and the
+        // device then holds its single connection slot for a peer that never sends the probe.
+        var opened: SocketChannel? = null
+        try {
+            // Interruptible so a cancel closes the blocking handshake now, not after the 10 s
+            // timeout with the caller's lifecycle lock held.
+            val channel = runInterruptible(Dispatchers.IO) {
+                try {
+                    usbmux.connect(usbmuxDeviceId, port)?.also { opened = it }
+                } catch (e: UsbmuxTimeoutException) {
+                    error(
+                        "${e.message}. A Wi-Fi-paired iPhone that is locked or off the network " +
+                            "stalls here; connect it over USB.",
+                    )
+                }
             } ?: error(
                 "Could not open a usbmux tunnel to port $port. Is the app running and " +
                     "is the DevTools server enabled? (iOS suspends backgrounded apps.)",
             )
-            DevToolsSocket.over(UsbmuxByteChannel(channel))
+            currentCoroutineContext().ensureActive()
+            return DevToolsSocket.over(UsbmuxByteChannel(channel))
+        } catch (e: CancellationException) {
+            runCatching { opened?.close() }
+            throw e
         }
+    }
 
     /**
      * Pumps frames until the stream stops, and returns why.
