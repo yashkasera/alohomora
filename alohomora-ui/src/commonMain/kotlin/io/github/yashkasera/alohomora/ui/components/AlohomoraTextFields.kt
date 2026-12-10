@@ -163,7 +163,9 @@ fun AlohomoraTextField(
                             Text(
                                 text = placeholder,
                                 style = textStyle,
-                                color = MaterialTheme.colorScheme.outline,
+                                // onSurface at reduced alpha stays below typed text in every theme; outline
+                                // fell to 1.4:1 in Nord dark and onSurfaceVariant equals onSurface there.
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             )
                         }
                         innerTextField()

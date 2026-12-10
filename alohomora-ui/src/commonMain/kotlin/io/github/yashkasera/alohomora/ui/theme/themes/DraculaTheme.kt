@@ -91,7 +91,8 @@ val DraculaDarkTheme = AlohomoraColorTheme(
         surface = DraculaBackground,
         onSurface = DraculaForeground,
         surfaceVariant = DraculaCurrentLine,
-        onSurfaceVariant = DraculaComment,
+        // DraculaComment is 3:1 on the container, too dim for the secondary text this role carries.
+        onSurfaceVariant = Color(0xFF9AA5CE),
         outline = DraculaComment,
         outlineVariant = Color(0xFF383A4A),
         scrim = Color(0xFF000000),
