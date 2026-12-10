@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -82,6 +83,8 @@ class EventsPanelClickTest {
             }
         }
 
+        // The rows come from the view model's IO scope, which waitForIdle cannot see.
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("App.Exception").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("App.Exception").performClick()
         waitForIdle()
 
@@ -126,6 +129,8 @@ class EventsPanelClickTest {
             }
         }
 
+        // The rows come from the view model's IO scope, which waitForIdle cannot see.
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("App.Exception").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("App.Exception").performClick()
         waitForIdle()
 
