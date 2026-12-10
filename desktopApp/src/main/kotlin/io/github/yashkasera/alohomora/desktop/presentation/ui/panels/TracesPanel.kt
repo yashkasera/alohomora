@@ -103,6 +103,7 @@ fun TracesPanel(
                     label = "Errors",
                     selected = errorsOnly,
                     onClick = { tracesViewModel.onErrorsOnlyChange(!errorsOnly) },
+                    uppercase = false,
                 )
             }
 

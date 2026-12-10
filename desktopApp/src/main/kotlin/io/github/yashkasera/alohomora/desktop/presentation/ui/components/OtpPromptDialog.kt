@@ -56,10 +56,11 @@ fun OtpPromptDialog(
                 text = "Connect",
                 onClick = { onSubmit(otp); otp = "" },
                 enabled = otp.length == OTP_LENGTH,
+                uppercase = false,
             )
         },
         dismissButton = {
-            AlohomoraTextButton(text = "Disconnect", onClick = { otp = ""; onCancel() })
+            AlohomoraTextButton(text = "Cancel", onClick = { otp = ""; onCancel() }, uppercase = false)
         },
     )
 }

@@ -147,7 +147,7 @@ fun EventDetailsSideSheet(
                         showSlackShareDialog = false
                     }
                 },
-                shareTextLabel = "Share Event to Slack",
+                shareTextLabel = "Share event to Slack",
                 onClearError = devToolsViewModel::clearSlackShareError,
             )
         }
@@ -180,11 +180,6 @@ internal fun ColumnScope.EventDetailsContent(
             .padding(MaterialTheme.dimens.margin.xl),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
     ) {
-        KeyValueRow(label = "Name", value = event.name)
-        KeyValueRow(
-            label = "Time",
-            value = DateUtils.format(event.time, DateUtils.Format.ISO_DATE_TIME),
-        )
         KeyValueRow(label = "Read", value = if (event.isViewed) "Yes" else "No")
 
         // Solo lives here rather than on the name chips: a FilterChip's trailing icon is not
@@ -194,8 +189,9 @@ internal fun ColumnScope.EventDetailsContent(
             AlohomoraOutlinedButton(
                 text = if (isMuted) "Unmute this event" else "Mute this event",
                 onClick = onToggleMute,
+                uppercase = false,
             )
-            AlohomoraOutlinedButton(text = "Show only this", onClick = onSolo)
+            AlohomoraOutlinedButton(text = "Show only this", onClick = onSolo, uppercase = false)
         }
 
         SectionLabel("Properties")

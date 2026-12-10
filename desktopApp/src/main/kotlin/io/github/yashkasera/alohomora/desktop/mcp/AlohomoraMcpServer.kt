@@ -84,7 +84,8 @@ class AlohomoraMcpServer(
     /**
      * Builds a fresh [Server] per client session: read tools + prompts always, write tools only when
      * the developer has opted in. Reading [writeEnabled] here (not at construction) means the Settings
-     * toggle takes effect on the next connection; a live agent reconnects to see the write tools.
+     * toggle takes effect on the next connection; each write call re-checks it too, so turning it off
+     * also stops an agent already connected (see addWriteTool).
      *
      * A new instance per session keeps sessions from sharing mutable protocol state.
      */
@@ -102,9 +103,9 @@ class AlohomoraMcpServer(
         if (configStore != null) registerAlohomoraJourneyTools(server, registry, configStore)
         registerAlohomoraPrompts(server)
         if (writeEnabled()) {
-            registerAlohomoraWriteTools(server, registry, confirmation)
+            registerAlohomoraWriteTools(server, registry, confirmation, writeEnabled)
             if (configStore != null) {
-                registerAlohomoraJourneyWriteTools(server, registry, configStore, confirmation)
+                registerAlohomoraJourneyWriteTools(server, registry, configStore, confirmation, writeEnabled)
             }
         }
         onClientConnected()

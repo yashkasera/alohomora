@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui
 
+import androidx.compose.runtime.DisposableEffect
 import io.github.yashkasera.alohomora.desktop.data.local.DeepLinkEntry
 import io.github.yashkasera.alohomora.common.deeplink.deepLinkOriginLabel
 import io.github.yashkasera.alohomora.desktop.domain.model.DeepLinkRoute
@@ -18,7 +19,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeContent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.PermanentNavigationDrawer
@@ -194,8 +197,12 @@ fun DevToolsDesktopApp(
         }
     }
 
-    LaunchedEffect(selectedDeviceId, buildInfo?.packageName) {
-        devicesViewModel.startDashboardPolling(selectedDeviceId, buildInfo?.packageName)
+    // Stopped on dispose: nothing else did, so after the last window closed adb kept polling the
+    // device every 3 s for the life of the process.
+    val dashboardOwner = remember { Any() }
+    DisposableEffect(selectedDeviceId, buildInfo?.packageName) {
+        devicesViewModel.startDashboardPolling(dashboardOwner, selectedDeviceId, buildInfo?.packageName)
+        onDispose { devicesViewModel.stopDashboardPolling(dashboardOwner) }
     }
 
 
@@ -226,7 +233,8 @@ fun DevToolsDesktopApp(
     )
 
     val visibleSections = when (connectedPlatform) {
-        null -> DesktopSection.entries.toList()
+        // No device yet: hide platform-only sections, since nothing can back them.
+        null -> DesktopSection.entries.filter { it.isSupportedBy(emptySet()) }
         else -> DesktopSection.forPlatform(connectedPlatform)
     }
 
@@ -432,7 +440,8 @@ fun DevToolsDesktopApp(
                 PermanentNavigationDrawer(
                     drawerContent = {
                         PermanentDrawerSheet(
-                            modifier = Modifier.fillMaxWidth(0.2f),
+                            // Below ~1200 px a 20% sidebar cut the device name to three letters.
+                            modifier = Modifier.widthIn(min = 240.dp).fillMaxWidth(0.2f),
                             windowInsets = WindowInsets.safeContent,
                             drawerShape = AlohomoraDrawerShape,
                         ) {
@@ -456,173 +465,170 @@ fun DevToolsDesktopApp(
                     },
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        if (!hasConnectedDevice) {
-                            Scaffold(
-                                snackbarHost = { SnackbarHost(hostState = devicesViewModel.snackbarHostState) },
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        // Banners sit in the layout flow, above the panel, so they never cover a
+                        // panel's own header actions.
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            val bannerConnection = devToolsState.connection
+                            AnimatedVisibility(
+                                visible = bannerConnection is DevToolsConnection.Reconnecting,
+                                enter = expandVertically(),
+                                exit = shrinkVertically(),
                             ) {
-                                NoDevicePanel(onRefresh = { devicesViewModel.refreshDevices() })
+                                val attempt = (bannerConnection as? DevToolsConnection.Reconnecting)?.attempt ?: 1
+                                ReconnectingBanner(attempt = attempt)
                             }
-                        } else {
-                            // Motion specs are read here (a @Composable scope) and captured; the
-                            // transitionSpec lambda below is not composable and cannot read them itself.
-                            val sectionFade = AlohomoraMotion.scrimFade
-                            val sectionEnterSlide = AlohomoraMotion.sectionEnter
-                            val sectionExitSlide = AlohomoraMotion.sectionExit
-                            AnimatedContent(
-                                targetState = activeSection,
-                                transitionSpec = {
-                                    // Expressive spatial swap: incoming panel eases in from a few px right
-                                    // on the spatial spring, outgoing leaves left on the faster spec, both
-                                    // cross-fading on the effects spec. Small travel (it/24) so content
-                                    // settles rather than shoves.
-                                    (fadeIn(sectionFade)
-                                        togetherWith
-                                        fadeOut(sectionFade))
-                                },
-                            ) { section ->
-                                when (section) {
-                                    DesktopSection.Dashboard -> DashboardContent(
-                                        devToolsViewModel = devToolsViewModel,
-                                        devicesViewModel = devicesViewModel,
-                                        selectedDevice = selectedDevice,
-                                        isRecording = isRecording,
-                                        onTakeScreenshot = screenshot@{
-                                            val timestamp = System.currentTimeMillis()
-                                            val defaultName =
-                                                "alohomora_screenshot_${timestamp}.png"
-                                            val localPath = if (screenshotDir.isNotEmpty()) {
-                                                "$screenshotDir/$defaultName"
-                                            } else {
-                                                pickSavePath(defaultName, "Save Screenshot", ".png")
-                                                    ?: return@screenshot
-                                            }
-                                            devicesViewModel.takeScreenshot(
-                                                selectedDeviceId,
-                                                localPath,
-                                                screenshotShowToast,
-                                            )
-                                        },
-                                        onRecordScreen = record@{
-                                            if (!isRecording) {
-                                                val timestamp = System.currentTimeMillis()
-                                                val defaultName =
-                                                    "alohomora_record_${timestamp}.mp4"
-                                                val localPath =
-                                                    pickSavePath(
-                                                        defaultName,
-                                                        "Save Recording",
-                                                        ".mp4",
+                            if (bannerConnection is DevToolsConnection.Failed) {
+                                ConnectionFailedBanner(
+                                    reason = bannerConnection.reason,
+                                    onReconnect = { devToolsViewModel.reconnect() },
+                                )
+                            }
+                            deviceError?.let { error ->
+                                DeviceErrorBanner(
+                                    message = error,
+                                    onDismiss = { devToolsViewModel.dismissDeviceError() },
+                                )
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (!hasConnectedDevice) {
+                                    Scaffold(
+                                        snackbarHost = { SnackbarHost(hostState = devicesViewModel.snackbarHostState) },
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    ) {
+                                        NoDevicePanel(onRefresh = { devicesViewModel.refreshDevices() })
+                                    }
+                                } else {
+                                    // Motion specs are read here (a @Composable scope) and captured; the
+                                    // transitionSpec lambda below is not composable and cannot read them itself.
+                                    val sectionFade = AlohomoraMotion.scrimFade
+                                    AnimatedContent(
+                                        targetState = activeSection,
+                                        transitionSpec = { fadeIn(sectionFade) togetherWith fadeOut(sectionFade) },
+                                    ) { section ->
+                                        when (section) {
+                                            DesktopSection.Dashboard -> DashboardContent(
+                                                devToolsViewModel = devToolsViewModel,
+                                                devicesViewModel = devicesViewModel,
+                                                selectedDevice = selectedDevice,
+                                                isRecording = isRecording,
+                                                onTakeScreenshot = screenshot@{
+                                                    val timestamp = System.currentTimeMillis()
+                                                    val defaultName =
+                                                        "alohomora_screenshot_${timestamp}.png"
+                                                    val localPath = if (screenshotDir.isNotEmpty()) {
+                                                        "$screenshotDir/$defaultName"
+                                                    } else {
+                                                        pickSavePath(defaultName, "Save Screenshot", ".png")
+                                                            ?: return@screenshot
+                                                    }
+                                                    devicesViewModel.takeScreenshot(
+                                                        selectedDeviceId,
+                                                        localPath,
+                                                        screenshotShowToast,
                                                     )
-                                                        ?: return@record
-                                                val devicePath = "/sdcard/${File(localPath).name}"
-                                                recordingDevicePath = devicePath
-                                                recordingLocalPath = localPath
-                                                isRecording = true
-                                                devicesViewModel.startScreenRecord(
-                                                    selectedDeviceId,
-                                                    devicePath,
-                                                )
-                                            } else {
-                                                devicesViewModel.stopScreenRecord(
-                                                    selectedDeviceId,
-                                                    recordingDevicePath,
-                                                    recordingLocalPath,
-                                                )
-                                                isRecording = false
-                                                recordingDevicePath = null
-                                                recordingLocalPath = null
-                                            }
-                                        },
-                                        onTrafficItemClick = { selectedTrafficForSheet = it },
-                                        onEventViewClick = {},
-                                        onTrafficClick = { activeSection = DesktopSection.Traffic },
-                                        onEventsClick = { activeSection = DesktopSection.Events },
-                                        onOpenDeepLinkBuilder = { sideSheetHost.open(SideSheetId.DeepLinkBuilder) },
-                                    )
+                                                },
+                                                onRecordScreen = record@{
+                                                    if (!isRecording) {
+                                                        val timestamp = System.currentTimeMillis()
+                                                        val defaultName =
+                                                            "alohomora_record_${timestamp}.mp4"
+                                                        val localPath =
+                                                            pickSavePath(
+                                                                defaultName,
+                                                                "Save Recording",
+                                                                ".mp4",
+                                                            )
+                                                                ?: return@record
+                                                        val devicePath = "/sdcard/${File(localPath).name}"
+                                                        recordingDevicePath = devicePath
+                                                        recordingLocalPath = localPath
+                                                        isRecording = true
+                                                        devicesViewModel.startScreenRecord(
+                                                            selectedDeviceId,
+                                                            devicePath,
+                                                        )
+                                                    } else {
+                                                        devicesViewModel.stopScreenRecord(
+                                                            selectedDeviceId,
+                                                            recordingDevicePath,
+                                                            recordingLocalPath,
+                                                        )
+                                                        isRecording = false
+                                                        recordingDevicePath = null
+                                                        recordingLocalPath = null
+                                                    }
+                                                },
+                                                onTrafficItemClick = { selectedTrafficForSheet = it },
+                                                onEventViewClick = {},
+                                                onTrafficClick = { activeSection = DesktopSection.Traffic },
+                                                onEventsClick = { activeSection = DesktopSection.Events },
+                                                onOpenDeepLinkBuilder = { sideSheetHost.open(SideSheetId.DeepLinkBuilder) },
+                                            )
 
-                                    DesktopSection.Logcat -> LogcatPanel(
-                                        devicesViewModel = devicesViewModel,
-                                        logcatViewModel = logcatViewModel,
-                                        selectedDeviceId = selectedDeviceId,
-                                        buildInfo = buildInfo,
-                                        searchFocusTrigger = searchFocusTrigger,
-                                    )
+                                            DesktopSection.Logcat -> LogcatPanel(
+                                                devicesViewModel = devicesViewModel,
+                                                logcatViewModel = logcatViewModel,
+                                                selectedDeviceId = selectedDeviceId,
+                                                buildInfo = buildInfo,
+                                                searchFocusTrigger = searchFocusTrigger,
+                                            )
 
-                                    DesktopSection.Adb -> AdbToolsPanel(
-                                        devicesViewModel = devicesViewModel,
-                                        selectedDeviceId = selectedDeviceId,
-                                        adbCommandHistory = adbCommandHistory,
-                                        buildInfo = buildInfo,
-                                        screenshotDir = screenshotDir,
-                                        screenshotShowToast = screenshotShowToast,
-                                    )
+                                            DesktopSection.Adb -> AdbToolsPanel(
+                                                devicesViewModel = devicesViewModel,
+                                                selectedDeviceId = selectedDeviceId,
+                                                adbCommandHistory = adbCommandHistory,
+                                                buildInfo = buildInfo,
+                                                screenshotDir = screenshotDir,
+                                                screenshotShowToast = screenshotShowToast,
+                                            )
 
-                                    DesktopSection.Traffic -> TrafficPanel(
-                                        trafficViewModel = trafficViewModel,
-                                        networkRulesViewModel = networkRulesViewModel,
-                                        onLogClick = { selectedTrafficForSheet = it },
-                                        onOpenMockRules = { sideSheetHost.open(SideSheetId.MockRules) },
-                                        searchFocusTrigger = searchFocusTrigger,
-                                    )
+                                            DesktopSection.Traffic -> TrafficPanel(
+                                                trafficViewModel = trafficViewModel,
+                                                networkRulesViewModel = networkRulesViewModel,
+                                                onLogClick = { selectedTrafficForSheet = it },
+                                                onOpenMockRules = { sideSheetHost.open(SideSheetId.MockRules) },
+                                                searchFocusTrigger = searchFocusTrigger,
+                                            )
 
-                                    DesktopSection.Traces -> TracesPanel(
-                                        tracesViewModel = tracesViewModel,
-                                        onTraceClick = tracesViewModel::openTrace,
-                                        searchFocusTrigger = searchFocusTrigger,
-                                    )
+                                            DesktopSection.Traces -> TracesPanel(
+                                                tracesViewModel = tracesViewModel,
+                                                onTraceClick = tracesViewModel::openTrace,
+                                                searchFocusTrigger = searchFocusTrigger,
+                                            )
 
-                                    DesktopSection.Events -> EventsPanel(
-                                        eventsViewModel = eventsViewModel,
-                                        searchFocusTrigger = searchFocusTrigger,
-                                        onOpenJourneys = { sideSheetHost.open(SideSheetId.Journeys) },
-                                    )
+                                            DesktopSection.Events -> EventsPanel(
+                                                eventsViewModel = eventsViewModel,
+                                                searchFocusTrigger = searchFocusTrigger,
+                                                onOpenJourneys = { sideSheetHost.open(SideSheetId.Journeys) },
+                                            )
 
-                                    DesktopSection.Cache -> CachePanel(
-                                        cacheViewModel = cacheViewModel,
-                                        searchFocusTrigger = searchFocusTrigger,
-                                    )
+                                            DesktopSection.Cache -> CachePanel(
+                                                cacheViewModel = cacheViewModel,
+                                                searchFocusTrigger = searchFocusTrigger,
+                                            )
 
-                                    DesktopSection.FeatureFlags -> FeatureFlagsPanel(
-                                        featureFlagsViewModel = featureFlagsViewModel,
-                                        searchFocusTrigger = searchFocusTrigger,
-                                    )
+                                            DesktopSection.FeatureFlags -> FeatureFlagsPanel(
+                                                featureFlagsViewModel = featureFlagsViewModel,
+                                                searchFocusTrigger = searchFocusTrigger,
+                                            )
 
-                                    DesktopSection.PluginData -> PluginDataPanel(
-                                        pluginDataViewModel = pluginDataViewModel,
-                                    )
+                                            DesktopSection.PluginData -> PluginDataPanel(
+                                                pluginDataViewModel = pluginDataViewModel,
+                                            )
 
-                                    DesktopSection.Errors -> ErrorsPanel(
-                                        devToolsViewModel = devToolsViewModel,
-                                        onErrorClick = { selectedErrorForSheet = it },
-                                        searchFocusTrigger = searchFocusTrigger,
-                                    )
+                                            DesktopSection.Errors -> ErrorsPanel(
+                                                devToolsViewModel = devToolsViewModel,
+                                                onErrorClick = { selectedErrorForSheet = it },
+                                                searchFocusTrigger = searchFocusTrigger,
+                                            )
 
-                                    DesktopSection.Config -> ConfigPanel(devToolsViewModel = devToolsViewModel)
-                                    DesktopSection.GitHistory -> GitHistoryPanel(devToolsViewModel = devToolsViewModel)
-                                    DesktopSection.Database -> DatabasePanel(databaseViewModel = databaseViewModel)
+                                            DesktopSection.Config -> ConfigPanel(devToolsViewModel = devToolsViewModel)
+                                            DesktopSection.GitHistory -> GitHistoryPanel(devToolsViewModel = devToolsViewModel)
+                                            DesktopSection.Database -> DatabasePanel(databaseViewModel = databaseViewModel)
+                                        }
+                                    }
                                 }
                             }
-                        }
-
-                        AnimatedVisibility(
-                            visible = devToolsState.connection is DevToolsConnection.Reconnecting,
-                            enter = expandVertically(),
-                            exit = shrinkVertically(),
-                            modifier = Modifier.align(Alignment.TopCenter),
-                        ) {
-                            val attempt =
-                                (devToolsState.connection as? DevToolsConnection.Reconnecting)?.attempt
-                                    ?: 1
-                            ReconnectingBanner(attempt = attempt)
-                        }
-
-                        deviceError?.let { error ->
-                            DeviceErrorBanner(
-                                message = error,
-                                onDismiss = { devToolsViewModel.dismissDeviceError() },
-                                modifier = Modifier.align(Alignment.TopCenter),
-                            )
                         }
 
                         val connection = devToolsState.connection
@@ -644,6 +650,7 @@ fun DevToolsDesktopApp(
                     devToolsViewModel = devToolsViewModel,
                     networkRulesViewModel = networkRulesViewModel,
                     onOpenMockRules = { sideSheetHost.open(SideSheetId.MockRules) },
+                    onOpenTraffic = { selectedTrafficForSheet = it },
                     onDismiss = { selectedTrafficForSheet = null },
                 )
 

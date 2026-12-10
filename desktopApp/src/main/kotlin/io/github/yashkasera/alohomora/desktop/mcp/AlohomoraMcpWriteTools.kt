@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.desktop.mcp
 
+import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
+import io.modelcontextprotocol.kotlin.sdk.server.ClientConnection
 import io.github.yashkasera.alohomora.common.MockRule
 import io.github.yashkasera.alohomora.common.ThrottleProfile
 import io.github.yashkasera.alohomora.common.ThrottleProfiles
@@ -57,12 +59,26 @@ internal sealed interface WriteResult {
     data class Error(val message: String) : WriteResult
 }
 
+// Re-read on every call: the toggle was only consulted when a client connected, so an agent that
+// was already connected kept its write tools after the developer turned them off.
+internal fun Server.addWriteTool(
+    enabled: () -> Boolean,
+    name: String,
+    description: String,
+    inputSchema: ToolSchema,
+    handler: suspend ClientConnection.(CallToolRequest) -> CallToolResult,
+) = addTool(name, description, inputSchema) { request ->
+    if (enabled()) handler(request) else errorResult("Write tools are turned off in Alohomora's settings.")
+}
+
 fun registerAlohomoraWriteTools(
     server: Server,
     registry: DeviceSessionRegistry,
     confirmation: McpConfirmationBroker,
+    enabled: () -> Boolean = { true },
 ) {
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "replay_traffic",
         "Re-send a captured request through the app's own HTTP client (so its interceptors re-sign an " +
             "edited payload). Pass the traffic id from list_traffic; optionally override method/url/headers/" +
@@ -90,6 +106,7 @@ fun registerAlohomoraWriteTools(
             val id =
                 request.str("id") ?: return@withSession errorResult("Missing required argument: id")
             AlohomoraMcpWriteData.replay(
+                confirmation = confirmation,
                 repo = handle.devToolsRepository,
                 id = id,
                 method = request.str("method"),
@@ -101,7 +118,8 @@ fun registerAlohomoraWriteTools(
         }
     }
 
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "list_mock_rules",
         "List the mock rules currently active for this device (the same set the Mock Rules sheet shows). " +
             "Read this before set_mock_rules, which replaces the whole set.",
@@ -112,7 +130,8 @@ fun registerAlohomoraWriteTools(
         }
     }
 
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "set_mock_rules",
         "Replace ALL mock rules for this device. Each rule needs at least urlPattern; statusCode defaults " +
             "200, contentType application/json. Read list_mock_rules first and send the full desired set.",
@@ -137,7 +156,8 @@ fun registerAlohomoraWriteTools(
         }
     }
 
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "clear_mock_rules",
         "Remove all mock rules for this device.",
         deviceOnlySchema(),
@@ -147,7 +167,8 @@ fun registerAlohomoraWriteTools(
         }
     }
 
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "get_throttle",
         "The device's current network throttle profile (latency + download cap).",
         deviceOnlySchema(),
@@ -157,7 +178,8 @@ fun registerAlohomoraWriteTools(
         }
     }
 
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "set_throttle",
         "Set the device's network throttle. Pass a preset (none, edge, 3g, fast_3g, slow_wifi) or a custom " +
             "{latencyMs, downloadBytesPerSec}. Use preset 'none' to turn throttling off.",
@@ -185,7 +207,8 @@ fun registerAlohomoraWriteTools(
         }
     }
 
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "clear_captured",
         "Delete captured data on the device AND locally. Irreversible — requires the developer to confirm " +
             "in the desktop app. Select any of traffic/events/errors/spans (traffic = network requests, " +
@@ -211,7 +234,8 @@ fun registerAlohomoraWriteTools(
         }
     }
 
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "create_mock_from_traffic",
         "Create a mock rule from a captured traffic entry's response. Matches the request's path and " +
             "method, returns its status code and body. The rule is added to the current set and sent " +
@@ -234,11 +258,13 @@ fun registerAlohomoraWriteTools(
         }
     }
 
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "run_adb_command",
-        "Run an ADB shell command on the connected device. Allowed: shell am/pm/dumpsys/settings/" +
-            "getprop/svc wifi|data/input/screencap/monkey/wm/cmd, logcat. shell pm and shell cmd require " +
-            "the developer to confirm in the desktop app. Not allowed: install, uninstall, push, pull, " +
+        "Run an ADB shell command on the connected device. Run without asking: shell dumpsys/getprop/" +
+            "screencap, shell am force-stop, shell settings get|list, shell wm size|density, shell svc " +
+            "wifi|data, logcat. Every other am/settings/wm call and shell pm/cmd/input/monkey require the " +
+            "developer to confirm in the desktop app. Not allowed: install, uninstall, push, pull, " +
             "reboot, root, shell rm/su, and shell metacharacters (; & | ` $ ( ) < > \\ quotes) — one " +
             "command per call. Pass the command without the 'adb' or '-s <serial>' prefix.",
         buildSchema {
@@ -275,6 +301,7 @@ internal object AlohomoraMcpWriteData {
         headers: Map<String, List<String>>?,
         body: String?,
         contentType: String?,
+        confirmation: McpConfirmationBroker? = null,
     ): WriteResult {
         if (!repo.replayState.value.supported) {
             return WriteResult.Error("Replay is not available: the app has not registered a replay handler.")
@@ -295,9 +322,20 @@ internal object AlohomoraMcpWriteData {
                     "overridden. Omit body.",
             )
         }
+        val overrideUrl = url?.trim()
+        // A host change sends the app's own client, and whatever its interceptors attach, to a server
+        // the capture never talked to; an injected prompt could aim it anywhere.
+        if (overrideUrl != null && origin(overrideUrl) != origin(base.url)) {
+            val approved = confirmation?.confirm(
+                title = "Replay to a different host?",
+                message = "The agent wants to replay a request captured for ${origin(base.url) ?: base.url} " +
+                    "to:\n\n$overrideUrl",
+            ) ?: false
+            if (!approved) return WriteResult.Error("Replaying to a different host was denied.")
+        }
         val request = base.copy(
             method = method?.trim()?.uppercase() ?: base.method,
-            url = url?.trim() ?: base.url,
+            url = overrideUrl ?: base.url,
             headers = headers ?: base.headers,
             body = body ?: base.body,
             contentType = contentType ?: base.contentType,
@@ -456,6 +494,13 @@ internal object AlohomoraMcpWriteData {
         )
     }
 
+    private fun origin(url: String): String? = runCatching {
+        val uri = java.net.URI(url)
+        val scheme = uri.scheme?.lowercase() ?: return@runCatching null
+        val host = uri.host?.lowercase() ?: return@runCatching null
+        "$scheme://$host:${if (uri.port == -1) (if (scheme == "https") 443 else 80) else uri.port}"
+    }.getOrNull()
+
     private fun unsupportedMocks() =
         WriteResult.Error("Mock rules are not available for this device.")
 }
@@ -465,20 +510,21 @@ internal object AlohomoraMcpWriteData {
 private val adbRunner = DefaultAdbCommandRunner()
 private const val MAX_ADB_OUTPUT_CHARS = 50_000
 
-/** `adb shell <program>` programs an agent may run without asking. */
-private val SHELL_PROGRAMS = setOf(
-    "am",
-    "dumpsys",
-    "settings",
-    "getprop",
-    "input",
-    "screencap",
-    "monkey",
-    "wm",
+/** `adb shell <program>` programs an agent may run without asking: they only read. */
+private val SHELL_PROGRAMS = setOf("dumpsys", "getprop", "screencap")
+
+/**
+ * Programs whose read-only subcommands run unasked; anything else they do needs the developer.
+ * `am start -a CALL`, `settings put global adb_enabled 0` and an unbounded `monkey` all passed before.
+ */
+private val READ_ONLY_SUBCOMMANDS = mapOf(
+    "am" to setOf("force-stop"),
+    "settings" to setOf("get", "list"),
+    "wm" to setOf("size", "density"),
 )
 
-/** Programs that can clear app data or uninstall (`pm clear`, `cmd package uninstall`). */
-private val CONFIRMED_SHELL_PROGRAMS = setOf("pm", "cmd")
+/** Programs that act on the device or clear app data (`input tap`, `pm clear`, `cmd package uninstall`). */
+private val CONFIRMED_SHELL_PROGRAMS = setOf("pm", "cmd", "input", "monkey")
 
 /** `svc` toggles more than radios (`svc power`, `svc usb`), so only these subcommands pass. */
 private val SVC_SUBCOMMANDS = setOf("wifi", "data")
@@ -507,7 +553,7 @@ internal sealed interface AdbCommandCheck {
  */
 internal fun checkAdbCommand(args: List<String>): AdbCommandCheck {
     val notAllowed = AdbCommandCheck.Rejected(
-        "Command not allowed. Permitted: shell ${(SHELL_PROGRAMS + CONFIRMED_SHELL_PROGRAMS).sorted()
+        "Command not allowed. Permitted: shell ${(SHELL_PROGRAMS + READ_ONLY_SUBCOMMANDS.keys + CONFIRMED_SHELL_PROGRAMS).sorted()
             .joinToString("/")}, shell svc wifi|data, logcat.",
     )
     return when (args.firstOrNull()) {
@@ -520,8 +566,15 @@ internal fun checkAdbCommand(args: List<String>): AdbCommandCheck {
                         "command per call.",
                 )
             }
+            val readOnly = READ_ONLY_SUBCOMMANDS[program]
             when {
                 program in SHELL_PROGRAMS -> AdbCommandCheck.Allowed
+                // `wm size 100x100` writes; only the bare query form reads.
+                readOnly != null -> if (args.getOrNull(2) in readOnly && (program != "wm" || args.size == 3)) {
+                    AdbCommandCheck.Allowed
+                } else {
+                    AdbCommandCheck.NeedsConfirmation
+                }
                 program in CONFIRMED_SHELL_PROGRAMS -> AdbCommandCheck.NeedsConfirmation
                 program == "svc" && args.getOrNull(2) in SVC_SUBCOMMANDS -> AdbCommandCheck.Allowed
                 else -> notAllowed

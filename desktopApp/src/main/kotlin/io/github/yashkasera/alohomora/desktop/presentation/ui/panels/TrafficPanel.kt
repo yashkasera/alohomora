@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.state.ToggleableState
@@ -113,6 +114,7 @@ import io.github.yashkasera.alohomora.ui.icons.Terminal
 import io.github.yashkasera.alohomora.ui.icons.Trash
 import io.github.yashkasera.alohomora.ui.icons.Upload
 import io.github.yashkasera.alohomora.ui.icons.X
+import io.github.yashkasera.alohomora.ui.theme.alohomoraColors
 import io.github.yashkasera.alohomora.ui.theme.dimens
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -298,11 +300,12 @@ private fun SelectionToolbar(
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.weight(1f),
             )
-            AlohomoraTextButton(text = "Select All", onClick = onSelectAll, enabled = !allSelected)
+            AlohomoraTextButton(text = "Select all", onClick = onSelectAll, enabled = !allSelected, uppercase = false)
             AlohomoraTextButton(
-                text = "Deselect All",
+                text = "Deselect all",
                 onClick = onDeselectAll,
                 enabled = selectedCount != 0,
+                uppercase = false,
             )
             AlohomoraOutlinedButton(
                 text = "Export",
@@ -315,6 +318,7 @@ private fun SelectionToolbar(
                 },
                 onClick = onExport,
                 enabled = selectedCount != 0,
+                uppercase = false,
             )
         }
     }
@@ -364,6 +368,7 @@ private fun TrafficFilters(
                     label = "Clear filters",
                     selected = false,
                     onClick = onClearFilters,
+                    uppercase = false,
                 )
             }
         }
@@ -414,7 +419,7 @@ private fun TrafficEmptyState(state: TrafficUiState, onClearFilters: () -> Unit)
             title = "No requests match",
             subtitle = "${state.totalCount} captured. Clear the filters to see them.",
             action = {
-                AlohomoraOutlinedButton(text = "Clear filters", onClick = onClearFilters)
+                AlohomoraOutlinedButton(text = "Clear filters", onClick = onClearFilters, uppercase = false)
             },
         )
     }
@@ -432,6 +437,7 @@ fun TrafficDetailsSideSheet(
     devToolsViewModel: DevToolsViewModel,
     networkRulesViewModel: NetworkRulesViewModel? = null,
     onOpenMockRules: () -> Unit = {},
+    onOpenTraffic: (TrafficEntry) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     // Keyed on the entry, not bare `remember`: this composable is reused as the selection changes,
@@ -477,12 +483,14 @@ fun TrafficDetailsSideSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Traffic",
+                            text = traffic.path ?: traffic.url ?: "-",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = traffic.path ?: traffic.url ?: "-",
+                            text = traffic.host ?: "-",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.secondary,
                             maxLines = 1,
@@ -569,8 +577,14 @@ fun TrafficDetailsSideSheet(
         },
     ) {
         if (traffic != null) {
+            val allTraffic by devToolsViewModel.traffic.collectAsState()
+            val replaySource = remember(traffic.replayOf, allTraffic) {
+                traffic.replayOf?.let { id -> allTraffic.firstOrNull { it.id == id } }
+            }
             DesktopTrafficDetailsContent(
                 traffic = traffic,
+                replaySource = replaySource,
+                onOpenTraffic = onOpenTraffic,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -693,6 +707,8 @@ private fun TrafficCopyMenuItem(
 fun DesktopTrafficDetailsContent(
     traffic: TrafficEntry,
     modifier: Modifier = Modifier,
+    replaySource: TrafficEntry? = null,
+    onOpenTraffic: (TrafficEntry) -> Unit = {},
 ) {
     val tabs = listOf("Overview", "Request", "Response")
     val pagerState = rememberPagerState(pageCount = { tabs.size })
@@ -728,7 +744,7 @@ fun DesktopTrafficDetailsContent(
             userScrollEnabled = false,
         ) { page ->
             when (page) {
-                0 -> DesktopOverviewTab(traffic = traffic)
+                0 -> DesktopOverviewTab(traffic = traffic, replaySource = replaySource, onOpenTraffic = onOpenTraffic)
                 1 -> DesktopRequestTab(traffic = traffic, onCopy = copyText)
                 else -> DesktopResponseTab(traffic = traffic, onCopy = copyText)
             }
@@ -737,7 +753,11 @@ fun DesktopTrafficDetailsContent(
 }
 
 @Composable
-private fun DesktopOverviewTab(traffic: TrafficEntry) {
+private fun DesktopOverviewTab(
+    traffic: TrafficEntry,
+    replaySource: TrafficEntry?,
+    onOpenTraffic: (TrafficEntry) -> Unit,
+) {
     val scroll = rememberScrollState()
     Column(
         modifier = Modifier
@@ -762,10 +782,20 @@ private fun DesktopOverviewTab(traffic: TrafficEntry) {
                     contentColor = MaterialTheme.colorScheme.onTertiary,
                 )
             }
+            if (traffic.replayOf != null) {
+                AlohomoraChip(label = "Replay", uppercase = false)
+            }
+            if (traffic.requestBodyTruncated || traffic.responseBodyTruncated) {
+                AlohomoraChip(
+                    label = "Truncated",
+                    uppercase = false,
+                    contentColor = MaterialTheme.alohomoraColors.warning,
+                )
+            }
         }
         SelectionContainer {
             Text(
-                text = traffic.pathWithQuery().ifBlank { traffic.url.orEmpty() },
+                text = traffic.url ?: traffic.pathWithQuery(),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -773,9 +803,13 @@ private fun DesktopOverviewTab(traffic: TrafficEntry) {
         AlohomoraHorizontalDivider(modifier = Modifier.padding(vertical = MaterialTheme.dimens.margin.sm))
         OverviewStatRow(
             status = traffic.statusLabel(),
+            statusColor = traffic.statusColor(),
             duration = formatDuration(traffic.duration),
             size = formatByteCount(traffic.responseSize),
         )
+        if (traffic.replayOf != null) {
+            ReplayOfRow(source = replaySource, onOpen = onOpenTraffic)
+        }
         if (traffic.status == TrafficEntry.STATUS_NO_RESPONSE) {
             KeyValueRow("Failure", traffic.message?.takeIf { it.isNotBlank() } ?: "No response")
         }
@@ -947,6 +981,7 @@ private fun DesktopResponseTab(traffic: TrafficEntry, onCopy: (String) -> Unit) 
             Text(
                 text = "Status: ${traffic.statusLabel()}",
                 style = MaterialTheme.typography.labelMedium,
+                color = traffic.statusColor(),
                 modifier = Modifier.weight(1f),
             )
             Text(
@@ -997,22 +1032,63 @@ private fun DesktopResponseTab(traffic: TrafficEntry, onCopy: (String) -> Unit) 
 }
 
 @Composable
-private fun OverviewStatRow(status: String, duration: String, size: String) {
+private fun OverviewStatRow(status: String, statusColor: Color, duration: String, size: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
     ) {
-        KeyValueColumn("Status", status, Modifier.weight(1f))
+        KeyValueColumn("Status", status, Modifier.weight(1f), valueColor = statusColor)
         KeyValueColumn("Latency", duration, Modifier.weight(1f))
-        KeyValueColumn("Size", size, Modifier.weight(1f))
+        KeyValueColumn("Response size", size, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun KeyValueColumn(label: String, value: String, modifier: Modifier = Modifier) {
+private fun KeyValueColumn(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = Color.Unspecified,
+) {
     Column(modifier = modifier) {
         SectionLabel(label)
-        Text(text = value, style = MaterialTheme.typography.bodyMedium)
+        Text(text = value, style = MaterialTheme.typography.bodyMedium, color = valueColor)
+    }
+}
+
+@Composable
+private fun TrafficEntry.statusColor(): Color = when {
+    isFailed() || status == TrafficEntry.STATUS_NO_RESPONSE -> MaterialTheme.colorScheme.error
+    isSuccessful() -> MaterialTheme.alohomoraColors.success
+    else -> Color.Unspecified
+}
+
+@Composable
+private fun ReplayOfRow(source: TrafficEntry?, onOpen: (TrafficEntry) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Replay of",
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.weight(1f),
+        )
+        if (source == null) {
+            // The original was cleared or evicted; the replay itself is still valid.
+            Text(
+                text = "Original no longer captured",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            val time = source.time?.let { DateUtils.format(it, DateUtils.Format.HH_MM_SS_3MS) }
+            AlohomoraTextButton(
+                text = listOfNotNull(source.method, source.path, time).joinToString(" "),
+                onClick = { onOpen(source) },
+                uppercase = false,
+            )
+        }
     }
 }
 

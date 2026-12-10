@@ -1,5 +1,8 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -255,9 +258,20 @@ private fun LauncherContent(
 
     LaunchedEffect(pendingSession) {
         val session = pendingSession ?: return@LaunchedEffect
+        // The first value can be Disconnected from before Connecting is set; only a Disconnected
+        // after the attempt started means the server stopped, which nothing retries.
+        var started = false
         session.composition.devToolsViewModel.uiState.collect { uiState ->
             pendingConnectionState = uiState.connection
+            if (uiState.connection !is DevToolsConnection.Disconnected) started = true
             when (val conn = uiState.connection) {
+                DevToolsConnection.Disconnected -> if (started) {
+                    actionError = "The DevTools server on the device stopped. Turn it back on and connect again."
+                    pendingSession = null
+                    otpInput = ""
+                    onDiscardSession(session)
+                }
+
                 is DevToolsConnection.Connected -> {
                     // Cleared before the hand-off: opening the window hides the launcher, and its
                     // dispose must not release a session that now belongs to the window.
@@ -344,7 +358,7 @@ private fun LauncherContent(
                                 forwardsAdbPort: Boolean,
                             ) {
                                 val composition = DesktopAppComposition(
-                                    sharedDevicesViewModel = devicesViewModel,
+                                    sharedAdbRepository = sharedDevicesComposition.adbRepository,
                                     sharedConfigRepoManager = sharedDevicesComposition.configRepoManager,
                                 )
                                 composition.devToolsViewModel.switchDevice(tunnel, target1.id)
@@ -477,7 +491,7 @@ private fun LauncherContent(
 // region Device Selection
 
 @Composable
-private fun DeviceSelectContent(
+internal fun DeviceSelectContent(
     onlineDevices: List<DeviceUi>,
     selectedDeviceId: String?,
     selectedDevice: DeviceUi?,
@@ -497,9 +511,10 @@ private fun DeviceSelectContent(
         modifier = Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xxl),
     ) {
-        // Left column — branding + connection config
+        // Left column — branding + connection config. Scrolls because at the 560 px minimum height the
+        // connect error below the form was clipped with no way to read it.
         Column(
-            modifier = Modifier.weight(0.4f).fillMaxHeight(),
+            modifier = Modifier.weight(0.4f).fillMaxHeight().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
         ) {
             Surface(
@@ -576,7 +591,7 @@ private fun DeviceSelectContent(
                         AlohomoraTextField(
                             value = hostPort,
                             onValueChange = onHostPortChange,
-                            label = "Host Port",
+                            label = "Host port",
                             placeholder = "Auto",
                             singleLine = true,
                             modifier = Modifier.weight(1f),
@@ -584,7 +599,7 @@ private fun DeviceSelectContent(
                         AlohomoraTextField(
                             value = devicePort,
                             onValueChange = onDevicePortChange,
-                            label = "Device Port",
+                            label = "Device port",
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -609,6 +624,7 @@ private fun DeviceSelectContent(
                                 modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                             )
                         },
+                        uppercase = false,
                     )
                 }
             }
@@ -640,8 +656,6 @@ private fun DeviceSelectContent(
                     }
                 }
             }
-
-            Spacer(Modifier.weight(1f))
         }
 
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -689,19 +703,21 @@ private fun DeviceSelectContent(
                     },
                     onClick = onRefresh,
                     size = AlohomoraButtonSize.SMALL,
+                    uppercase = false,
                 )
             }
 
             if (onlineDevices.isEmpty()) {
                 EmptyState(
                     icon = Icons.HardDrive,
-                    title = "No devices found",
-                    subtitle = "Connect a device via USB and refresh",
+                    title = "No device connected",
+                    subtitle = "Connect an Android device over USB or adb tcpip, or an iPhone over USB, then refresh.",
                     modifier = Modifier.weight(1f),
                     action = {
                         AlohomoraOutlinedButton(
-                            text = "Refresh Devices",
+                            text = "Refresh devices",
                             onClick = onRefresh,
+                            uppercase = false,
                         )
                     },
                 )
@@ -731,6 +747,7 @@ private fun DeviceSelectContent(
                             modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                         )
                     },
+                    uppercase = false,
                 )
             }
         }
@@ -873,8 +890,9 @@ private fun ConnectingContent(
                 CircularWavyProgressIndicator()
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val retrying = connectionState as? DevToolsConnection.Reconnecting
                     Text(
-                        "Connecting…",
+                        if (retrying != null) "Retrying (attempt ${retrying.attempt})…" else "Connecting…",
                         style = MaterialTheme.typography.headlineSmall,
                     )
                     (connectionState as? DevToolsConnection.Connecting)?.let { conn ->
@@ -885,12 +903,22 @@ private fun ConnectingContent(
                             color = MaterialTheme.colorScheme.secondary,
                         )
                     }
+                    if (retrying != null) {
+                        Spacer(Modifier.height(MaterialTheme.dimens.margin.sm))
+                        Text(
+                            "The app didn't answer. Open it on the device and check that DevTools is enabled.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
 
                 AlohomoraOutlinedButton(
                     text = "Cancel",
                     size = AlohomoraButtonSize.SMALL,
                     onClick = onCancel,
+                    uppercase = false,
                 )
             }
         }
@@ -899,7 +927,7 @@ private fun ConnectingContent(
 
 @Composable
 private fun ConnectionStepper(activeStep: Int) {
-    val steps = listOf("Port Forward", "Handshake", "Connected")
+    val steps = listOf("Port forward", "Handshake", "Connected")
     val dotSize = MaterialTheme.dimens.icon.lg
     val lineThickness = MaterialTheme.dimens.stroke.medium
     val lineTopOffset = (dotSize - lineThickness) / 2
@@ -1042,12 +1070,12 @@ private fun AuthOtpContent(
                 }
 
                 Text(
-                    "Authentication Required",
+                    "Authentication required",
                     style = MaterialTheme.typography.headlineSmall,
                 )
 
                 Text(
-                    "Enter the 4-digit code shown on your device.",
+                    "Enter the 4-digit code shown on the device.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.secondary,
                 )
@@ -1060,15 +1088,15 @@ private fun AuthOtpContent(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md)) {
                     AlohomoraFilledButton(
-                        text = "Confirm",
+                        text = "Connect",
                         onClick = onConfirm,
                         enabled = otpInput.length == OTP_LENGTH,
                         uppercase = false,
                     )
                     AlohomoraOutlinedButton(
                         text = "Cancel",
-                        size = AlohomoraButtonSize.SMALL,
                         onClick = onCancel,
+                        uppercase = false,
                     )
                 }
             }
@@ -1393,6 +1421,7 @@ private fun WirelessPairingDialog(
                                     }
                                 }
                             },
+                            uppercase = false,
                         )
                     } else {
                         Text(
@@ -1446,6 +1475,7 @@ private fun WirelessPairingDialog(
                             busy = false
                         }
                     },
+                    uppercase = false,
                 )
 
                 else -> AlohomoraTextButton(
@@ -1462,11 +1492,12 @@ private fun WirelessPairingDialog(
                             if (err == null) onConnected(host, port) else error = err
                         }
                     },
+                    uppercase = false,
                 )
             }
         },
         dismissButton = {
-            AlohomoraTextButton(text = "Cancel", enabled = !busy, onClick = onDismiss)
+            AlohomoraTextButton(text = "Cancel", enabled = !busy, onClick = onDismiss, uppercase = false)
         },
     )
 }

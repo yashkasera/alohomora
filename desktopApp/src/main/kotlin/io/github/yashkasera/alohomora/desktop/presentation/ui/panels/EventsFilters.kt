@@ -77,6 +77,7 @@ fun EventsFilters(
                 label = "Unread",
                 selected = filters.unreadOnly,
                 onClick = { onUnreadOnlyChange(!filters.unreadOnly) },
+                uppercase = false,
             )
 
 
@@ -87,6 +88,7 @@ fun EventsFilters(
                     label = "Clear filters",
                     selected = false,
                     onClick = onClearFilters,
+                    uppercase = false,
                 )
             }
         }

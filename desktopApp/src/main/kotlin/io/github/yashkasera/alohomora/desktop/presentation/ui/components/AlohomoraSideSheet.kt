@@ -99,6 +99,7 @@ fun AlohomoraSideSheet(
                 .clickable(
                     indication = null,
                     interactionSource = null,
+                    onClickLabel = "Close",
                     onClick = onDismiss,
                 ),
         )

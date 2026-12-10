@@ -4,6 +4,9 @@ internal interface AdbCommandRunner {
     /** Runs a command to completion, subject to a timeout. */
     fun run(args: List<String>): AdbCommandResult
 
+    /** [run] with its own timeout, for bugreport, install and pull, which outlast the default. */
+    fun run(args: List<String>, timeoutSeconds: Long): AdbCommandResult = run(args)
+
     /**
      * Starts a command without waiting for it to finish.
      *

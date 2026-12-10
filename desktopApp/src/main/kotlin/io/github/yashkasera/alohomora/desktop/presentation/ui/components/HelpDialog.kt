@@ -39,8 +39,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
-import io.github.yashkasera.alohomora.desktop.app.displayModifier
 import io.github.yashkasera.alohomora.desktop.app.isShortcutModifier
+import io.github.yashkasera.alohomora.desktop.app.shortcutLabel
 import io.github.yashkasera.alohomora.desktop.presentation.ui.DesktopSection
 import io.github.yashkasera.alohomora.ui.components.AlohomoraHorizontalDivider
 import io.github.yashkasera.alohomora.ui.components.AlohomoraPrimaryTabRow
@@ -142,7 +142,6 @@ fun HelpDialog(
 
 @Composable
 private fun ShortcutsTab(actions: List<CommandAction>) {
-    val mod = displayModifier()
     val scroll = rememberScrollState()
     Column(
         modifier = Modifier
@@ -180,11 +179,11 @@ private fun ShortcutsTab(actions: List<CommandAction>) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = MaterialTheme.dimens.margin.xs),
         )
-        ShortcutRow(label = "Focus search", shortcut = "$mod+F")
-        ShortcutRow(label = "Toggle event properties", shortcut = "$mod+E")
-        ShortcutRow(label = "Clear active panel", shortcut = "$mod+Shift+Del")
+        ShortcutRow(label = "Focus search", shortcut = shortcutLabel("F"))
+        ShortcutRow(label = "Toggle event properties", shortcut = shortcutLabel("E"))
+        ShortcutRow(label = "Clear active panel", shortcut = shortcutLabel("Del", shift = true))
         ShortcutRow(label = "Close drawer / dialog", shortcut = "Esc")
-        ShortcutRow(label = "Command Palette", shortcut = "$mod+K")
+        ShortcutRow(label = "Command palette", shortcut = shortcutLabel("K"))
     }
 }
 

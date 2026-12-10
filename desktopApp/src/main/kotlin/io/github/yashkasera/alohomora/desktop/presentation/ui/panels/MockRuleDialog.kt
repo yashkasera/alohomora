@@ -148,7 +148,7 @@ fun MockRulesSideSheet(
                 }
 
                 AlohomoraTextButton(
-                    text = "Enable Mocking",
+                    text = "Enable mocking",
                     leadingIcon = {
                         AlohomoraTriStateCheckbox(
                             state = state,
@@ -156,6 +156,7 @@ fun MockRulesSideSheet(
                         )
                     },
                     onClick = onToggleAll,
+                    uppercase = false,
                 )
                 AlohomoraIconButton(onClick = onDismiss) {
                     Icon(Icons.X, contentDescription = "Close")
@@ -355,6 +356,7 @@ fun MockRulesSideSheet(
                         AlohomoraTextButton(
                             text = "Open ${proposal.reviewNoun}",
                             onClick = { onOpenUrl(url) },
+                            uppercase = false,
                         )
                     }
                 }
@@ -385,6 +387,7 @@ fun MockRulesSideSheet(
                         text = "Add rule",
                         onClick = { editingRule = BLANK_RULE },
                         modifier = Modifier.padding(top = MaterialTheme.dimens.margin.md),
+                        uppercase = false,
                     )
                 }
             } else {
@@ -703,8 +706,8 @@ private fun MockRuleRow(
     onDelete: () -> Unit,
 ) {
     Surface(
-        color = if (rule.enabled) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (rule.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+        color = if (rule.enabled) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest,
+        contentColor = if (rule.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         onClick = onClick,
     ) {
         Row(

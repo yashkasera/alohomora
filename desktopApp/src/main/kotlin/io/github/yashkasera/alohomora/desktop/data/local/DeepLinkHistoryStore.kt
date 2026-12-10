@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.desktop.data.local
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,29 +36,30 @@ class DeepLinkHistoryStore {
         }.getOrDefault(emptyList())
     }
 
-    suspend fun add(url: String, label: String? = null): Unit = withContext(Dispatchers.IO) {
+    suspend fun add(url: String, label: String? = null): Unit = withContext(Dispatchers.IO) { lock.withLock {
         val entries = load().toMutableList()
         entries.removeAll { it.url == url }
         entries.add(0, DeepLinkEntry(url, System.currentTimeMillis(), label))
         val trimmed = entries.take(MAX_ENTRIES)
         write(trimmed)
-    }
+    } }
 
     suspend fun remove(url: String): Unit = withContext(Dispatchers.IO) {
-        val entries = load().filter { it.url != url }
-        write(entries)
+        lock.withLock { write(load().filter { it.url != url }) }
     }
 
     suspend fun clear(): Unit = withContext(Dispatchers.IO) {
-        if (file.exists()) file.delete()
+        lock.withLock { if (file.exists()) file.delete() }
     }
 
     private fun write(entries: List<DeepLinkEntry>) {
         file.parentFile?.mkdirs()
-        file.writeText(json.encodeToString(entries))
+        file.writeTextAtomically(json.encodeToString(entries))
     }
 
     companion object {
+        // Read-modify-write: two windows adding at once each wrote back a list missing the other's entry.
+        private val lock = Mutex()
         private const val MAX_ENTRIES = 50
     }
 }

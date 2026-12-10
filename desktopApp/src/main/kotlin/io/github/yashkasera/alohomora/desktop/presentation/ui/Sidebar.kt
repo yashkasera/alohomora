@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
@@ -29,10 +30,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.yashkasera.alohomora.desktop.app.isMacOs
+import io.github.yashkasera.alohomora.desktop.app.shortcutLabel
 import io.github.yashkasera.alohomora.desktop.domain.model.DevToolsConnection
 import io.github.yashkasera.alohomora.desktop.domain.model.DeviceState
 import io.github.yashkasera.alohomora.desktop.presentation.model.DeviceUi
@@ -84,7 +90,7 @@ private fun CommandPaletteSearchPill(
             modifier = Modifier.weight(1f),
         )
         Text(
-            text = if (isMacOs) "⌘K" else "Ctrl K",
+            text = shortcutLabel("K"),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -133,10 +139,29 @@ fun ColumnScope.Sidebar(
         onDisconnect = onDisconnect,
         onReconnect = onReconnect,
     )
+    val navListState = rememberLazyListState()
+    val fadeColor = MaterialTheme.colorScheme.surface
+    val fadeHeight = MaterialTheme.dimens.margin.xxxl
     LazyColumn(
+        state = navListState,
         modifier = Modifier
-            .weight(1f),
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
+            .weight(1f)
+            // 13 Android sections overflow a 900 px window; the fades say there is more to scroll.
+            .drawWithContent {
+                drawContent()
+                val h = fadeHeight.toPx()
+                if (navListState.canScrollBackward) {
+                    drawRect(Brush.verticalGradient(listOf(fadeColor, Color.Transparent), endY = h), size = size.copy(height = h))
+                }
+                if (navListState.canScrollForward) {
+                    drawRect(
+                        Brush.verticalGradient(listOf(Color.Transparent, fadeColor), startY = size.height - h, endY = size.height),
+                        topLeft = Offset(0f, size.height - h),
+                        size = size.copy(height = h),
+                    )
+                }
+            },
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xs),
         contentPadding = PaddingValues(MaterialTheme.dimens.margin.lg),
     ) {
         itemsIndexed(visibleSections, key = { _, section -> section.title }) { index, section ->
@@ -178,6 +203,7 @@ fun ColumnScope.Sidebar(
                     }
                 },
                 onClick = { onSectionClick(section) },
+                modifier = Modifier.height(MaterialTheme.dimens.margin.huge),
             )
         }
     }
@@ -210,7 +236,7 @@ private fun SidebarConnectionCard(
     ) {
         if (selectedOnlineDevice == null) {
             Text(
-                text = "No online devices found",
+                text = "No device connected",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary,
             )
@@ -229,16 +255,23 @@ private fun SidebarConnectionCard(
                 val connectionText = when (connection) {
                     DevToolsConnection.Disconnected -> "Disconnected"
                     is DevToolsConnection.Connecting -> "Connecting ${connection.host}:${connection.port}"
-                    is DevToolsConnection.AwaitingAuth -> "Waiting for OTP"
+                    is DevToolsConnection.AwaitingAuth ->
+                        if (connection.otpRequired) "Waiting for OTP" else "Authenticating…"
                     is DevToolsConnection.Connected -> "Connected"
                     is DevToolsConnection.Reconnecting -> "Reconnecting (${connection.attempt})"
 
-                    is DevToolsConnection.Failed -> "Failed: ${connection.reason}"
+                    is DevToolsConnection.Failed -> "Connection failed"
                 }
                 Text(
                     text = connectionText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = if (connection is DevToolsConnection.Failed) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.secondary
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (!appName.isNullOrBlank()) {
@@ -266,9 +299,7 @@ private fun SidebarConnectionCard(
                             Icons.Apple
                         else Icons.Android,
                     contentDescription = if (selectedOnlineDevice.platform.isIos) "iOS" else "Android",
-                    modifier = Modifier
-                        .padding(MaterialTheme.dimens.margin.sm)
-                        .size(MaterialTheme.dimens.icon.standard),
+                    modifier = Modifier.size(MaterialTheme.dimens.icon.standard),
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.sm))
@@ -287,13 +318,18 @@ private fun SidebarConnectionCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (connection is DevToolsConnection.Connected || connection is DevToolsConnection.Reconnecting) {
+                if (connection !is DevToolsConnection.Disconnected) {
                     AlohomoraIconButton(onClick = onDisconnect) {
                         Icon(Icons.X, contentDescription = "Disconnect")
                     }
                 }
             }
-            if (connection is DevToolsConnection.Disconnected) {
+            // A suspended iOS app accepts from its listen backlog and never answers the probe, so a
+            // session can sit in AwaitingAuth with no prompt; it needs a way out too.
+            val stuckAuthenticating = connection is DevToolsConnection.AwaitingAuth && !connection.otpRequired
+            if (connection is DevToolsConnection.Disconnected || connection is DevToolsConnection.Failed ||
+                stuckAuthenticating
+            ) {
                 AlohomoraOutlinedButton(
                     text = "Reconnect",
                     onClick = onReconnect,
@@ -306,6 +342,7 @@ private fun SidebarConnectionCard(
                             modifier = Modifier.size(MaterialTheme.dimens.icon.sm),
                         )
                     },
+                    uppercase = false,
                 )
             }
         }

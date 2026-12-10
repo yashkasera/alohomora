@@ -97,7 +97,7 @@ fun TraceItem(trace: TraceSummary, onClick: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = DateUtils.format(trace.startMillis, DateUtils.Format.HH_MM_SS_2MS),
+                        text = DateUtils.format(trace.startMillis, DateUtils.Format.HH_MM_SS_3MS),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

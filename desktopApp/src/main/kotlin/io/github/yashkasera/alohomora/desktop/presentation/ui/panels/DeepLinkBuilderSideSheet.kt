@@ -124,7 +124,7 @@ fun DeepLinkBuilderSideSheet(
                 onClose = onDismiss,
                 actions = {
                     // The team-shared, typed catalog lives in its own surface; link to it from here.
-                    AlohomoraTextButton(text = "Catalog", onClick = onOpenCatalog)
+                    AlohomoraTextButton(text = "Catalog", onClick = onOpenCatalog, uppercase = false)
                 },
             )
             AlohomoraPrimaryTabRow(
@@ -366,6 +366,8 @@ private fun BuilderTab(
 
         AlohomoraHorizontalDivider()
 
+        // A bare "https://" composes to a non-blank string that no device can open.
+        val hasTarget = composedUrl.substringAfter("://", composedUrl).isNotBlank()
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
@@ -373,7 +375,7 @@ private fun BuilderTab(
             AlohomoraFilledButton(
                 text = "Open on device",
                 onClick = { onOpen(composedUrl) },
-                enabled = composedUrl.isNotBlank(),
+                enabled = hasTarget,
                 modifier = Modifier.weight(1f),
                 size = AlohomoraButtonSize.MEDIUM,
                 uppercase = false,
@@ -381,12 +383,13 @@ private fun BuilderTab(
             AlohomoraOutlinedButton(
                 text = "Save to catalog",
                 onClick = { onSaveToCatalog(composedUrl) },
-                enabled = composedUrl.isNotBlank(),
+                enabled = hasTarget,
                 uppercase = false,
             )
             AlohomoraOutlinedButton(
                 text = "Reset",
                 onClick = onReset,
+                uppercase = false,
             )
         }
     }

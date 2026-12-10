@@ -18,6 +18,7 @@ import io.github.yashkasera.alohomora.desktop.presentation.viewmodel.NetworkRule
 import io.github.yashkasera.alohomora.ui.components.AlohomoraDropdownMenu
 import io.github.yashkasera.alohomora.ui.components.AlohomoraDropdownMenuItem
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilterChip
+import io.github.yashkasera.alohomora.ui.icons.Check
 import io.github.yashkasera.alohomora.ui.icons.Icons
 import io.github.yashkasera.alohomora.ui.icons.Server
 import io.github.yashkasera.alohomora.ui.theme.dimens
@@ -55,6 +56,7 @@ fun RowScope.NetworkRulesActions(
         onExpandChange = { showThrottleMenu = it },
         onSelect = { viewModel.selectProfile(it) },
         isActive = activeThrottleLabel != null,
+        currentProfileName = throttle.name,
     )
 
     MockRulesChip(
@@ -80,6 +82,7 @@ private fun ThrottleDropdown(
     onExpandChange: (Boolean) -> Unit,
     onSelect: (io.github.yashkasera.alohomora.common.ThrottleProfile) -> Unit,
     isActive: Boolean,
+    currentProfileName: String,
 ) {
     AlohomoraFilterChip(
         label = label,
@@ -91,14 +94,19 @@ private fun ThrottleDropdown(
         ThrottleProfiles.PRESETS.forEach { profile ->
             val displayName = when (profile.name) {
                 "none" -> "No throttle"
-                "edge" -> "EDGE (800ms / 6 KB/s)"
-                "3g" -> "3G (400ms / 40 KB/s)"
-                "fast_3g" -> "Fast 3G (150ms / 200 KB/s)"
-                "slow_wifi" -> "Slow WiFi (50ms / 500 KB/s)"
+                "edge" -> "EDGE (800 ms / 6 KB/s)"
+                "3g" -> "3G (400 ms / 40 KB/s)"
+                "fast_3g" -> "Fast 3G (150 ms / 200 KB/s)"
+                "slow_wifi" -> "Slow Wi-Fi (50 ms / 500 KB/s)"
                 else -> profile.name
             }
             AlohomoraDropdownMenuItem(
                 text = { Text(displayName) },
+                trailingIcon = if (profile.name == currentProfileName) {
+                    { Icon(Icons.Check, contentDescription = "Current", modifier = Modifier.size(MaterialTheme.dimens.icon.md)) }
+                } else {
+                    null
+                },
                 onClick = {
                     onExpandChange(false)
                     onSelect(profile)

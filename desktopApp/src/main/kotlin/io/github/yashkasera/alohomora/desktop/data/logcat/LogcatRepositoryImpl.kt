@@ -26,6 +26,11 @@ class LogcatRepositoryImpl(
         }
     }
 
+    override fun appendAll(entries: List<LogEntry>) {
+        if (entries.isEmpty()) return
+        _entries.update { current -> (current + entries).takeLast(maxEntries) }
+    }
+
     override fun clear() {
         _entries.value = emptyList()
     }

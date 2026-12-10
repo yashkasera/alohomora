@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -102,7 +104,7 @@ fun AdbToolsPanel(
     Scaffold(
         topBar = {
             AlohomoraTopBar(
-                title = "ADB Shortcuts",
+                title = "ADB",
                 layout = TopBarLayout.START_ALIGNED,
                 subtitle = if (isDeviceSelected) "Device: $selectedDeviceId" else "No device selected",
             )
@@ -164,13 +166,13 @@ fun AdbToolsPanel(
                             "shell monkey -p $packageName -c android.intent.category.LAUNCHER 1",
                         )
                     }
-                    AdbActionButton("Force Stop", isDeviceSelected && packageName.isNotBlank()) {
+                    AdbActionButton("Force stop", isDeviceSelected && packageName.isNotBlank()) {
                         devicesViewModel.runCommand(
                             selectedDeviceId,
                             "shell am force-stop $packageName",
                         )
                     }
-                    AdbActionButton("Clear Data", isDeviceSelected && packageName.isNotBlank()) {
+                    AdbActionButton("Clear data", isDeviceSelected && packageName.isNotBlank()) {
                         devicesViewModel.runCommand(selectedDeviceId, "shell pm clear $packageName")
                     }
                     AdbActionButton("Uninstall", isDeviceSelected && packageName.isNotBlank()) {
@@ -224,7 +226,7 @@ fun AdbToolsPanel(
                         )
                     }
                     AlohomoraFilledButton(
-                        text = if (isRecording) "Stop Recording" else "Record Screen",
+                        text = if (isRecording) "Stop recording" else "Record screen",
                         onClick = {
                             if (!isRecording) {
                                 val ts = System.currentTimeMillis()
@@ -261,14 +263,14 @@ fun AdbToolsPanel(
                         } else {
                             MaterialTheme.colorScheme.onPrimary
                         },
+                        uppercase = false,
                     )
                     AdbActionButton("Bugreport", isDeviceSelected) {
                         val ts = System.currentTimeMillis()
                         val localPath =
                             pickSavePath("alohomora_bugreport_$ts.zip", "Save Bugreport", ".zip")
                                 ?: return@AdbActionButton
-                        val devicePath = "/sdcard/${File(localPath).name}"
-                        devicesViewModel.takeBugreport(selectedDeviceId, devicePath, localPath)
+                        devicesViewModel.takeBugreport(selectedDeviceId, localPath)
                     }
                 }
             }
@@ -292,7 +294,7 @@ fun AdbToolsPanel(
             }
 
             // -- DEVELOPER OPTIONS --
-            AdbToolsCard("Developer Options") {
+            AdbToolsCard("Developer options") {
                 ToggleRow(
                     label = "Show taps",
                     subtitle = when (devOptions.showTaps) {
@@ -366,7 +368,7 @@ fun AdbToolsPanel(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
                 ) {
-                    AdbActionButton("Clear Logcat", isDeviceSelected) {
+                    AdbActionButton("Clear logcat", isDeviceSelected) {
                         devicesViewModel.runCommand(selectedDeviceId, "logcat -c")
                     }
                     AdbActionButton("Reboot", isDeviceSelected) {
@@ -379,7 +381,7 @@ fun AdbToolsPanel(
             }
 
             // -- CUSTOM COMMAND --
-            AdbToolsCard("Custom Command") {
+            AdbToolsCard("Custom command") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -412,6 +414,7 @@ fun AdbToolsPanel(
                             )
                         },
                         enabled = isDeviceSelected && customCommand.isNotBlank(),
+                        uppercase = false,
                     )
                 }
                 Text(
@@ -475,7 +478,9 @@ private fun ToggleRow(
     onCheckedChange: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = { onCheckedChange() }),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -488,19 +493,12 @@ private fun ToggleRow(
             )
         }
         Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.lg))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (checked) "On" else "Off",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.sm))
-            AlohomoraSwitch(
-                checked = checked,
-                onCheckedChange = { onCheckedChange() },
-                enabled = enabled,
-            )
-        }
+        // No "On/Off" label: the subtitle already states it, and an unread state said "Off".
+        AlohomoraSwitch(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+        )
     }
 }
 
@@ -533,6 +531,7 @@ private fun DarkModeRow(
                 text = current?.label ?: "—",
                 onClick = { expanded = true },
                 enabled = enabled,
+                uppercase = false,
             )
             AlohomoraDropdownMenu(
                 expanded = expanded,
@@ -591,6 +590,7 @@ private fun FontScaleRow(
                 text = currentLabel,
                 onClick = { expanded = true },
                 enabled = enabled,
+                uppercase = false,
             )
             AlohomoraDropdownMenu(
                 expanded = expanded,
@@ -622,6 +622,7 @@ private fun AdbActionButton(
         text = text,
         onClick = onClick,
         enabled = enabled,
+        uppercase = false,
     )
 }
 
@@ -647,7 +648,7 @@ private fun AdbConsoleBar(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    "ADB Console",
+                    "ADB console",
                     style = MaterialTheme.typography.titleSmall,
                 )
                 AlohomoraTextButton(

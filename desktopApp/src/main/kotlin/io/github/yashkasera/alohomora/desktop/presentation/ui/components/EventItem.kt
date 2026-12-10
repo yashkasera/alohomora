@@ -86,7 +86,7 @@ fun LazyItemScope.EventItem(
                     )
 
                     Text(
-                        text = DateUtils.format(event.time, DateUtils.Format.HH_MM_SS),
+                        text = DateUtils.format(event.time, DateUtils.Format.HH_MM_SS_3MS),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

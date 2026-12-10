@@ -150,6 +150,7 @@ class ConfigRepoManager(
             if (url.isNotBlank()) {
                 git.remoteAdd().setName(ORIGIN).setUri(URIish(url)).call()
                 val results = git.push()
+                    .setTimeout(GIT_NETWORK_TIMEOUT_SECONDS)
                     .setRemote(ORIGIN)
                     .setRefSpecs(RefSpec("refs/heads/$MAIN:refs/heads/$MAIN"))
                     .also { if (credentials != null) it.setCredentialsProvider(credentials) }

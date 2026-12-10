@@ -31,6 +31,11 @@ class LogcatStreamDataSource {
                 }
             }
         }
+        // EOF without a cancel means adb exited (device unplugged, adb restarted). Ending the flow
+        // surfaces it; before, logcat kept showing "running" over a dead stream.
+        readJob.invokeOnCompletion { cause ->
+            if (cause == null) close(IllegalStateException("Logcat stopped: the device disconnected or adb exited."))
+        }
 
         awaitClose {
             readJob.cancel()

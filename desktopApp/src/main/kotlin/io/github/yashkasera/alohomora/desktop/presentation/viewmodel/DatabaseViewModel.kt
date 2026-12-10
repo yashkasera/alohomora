@@ -34,6 +34,9 @@ class DatabaseViewModel(
         requestDatabaseSchemaUseCase(name)
     }
 
+    // Fetches the schema without selecting: selectDatabase clears the open table.
+    fun loadSchema(name: String) = requestDatabaseSchemaUseCase(name)
+
     fun requestTable(databaseName: String, tableName: String, limit: Int = 200) {
         requestDatabaseTableUseCase(databaseName, tableName, limit)
     }

@@ -1,5 +1,10 @@
 package io.github.yashkasera.alohomora.desktop.presentation.viewmodel
 
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import io.github.yashkasera.alohomora.desktop.data.adb.LONG_ADB_TIMEOUT_SECONDS
 import androidx.compose.material3.SnackbarHostState
 import io.github.yashkasera.alohomora.desktop.data.adb.DeviceShell
 import io.github.yashkasera.alohomora.desktop.data.local.DeepLinkEntry
@@ -73,8 +78,21 @@ class DevicesViewModel(
     private val _dataEnabled = MutableStateFlow<Boolean?>(null)
     val dataEnabled: StateFlow<Boolean?> = _dataEnabled.asStateFlow()
 
-    private val _dashboardState = MutableStateFlow(DashboardUiState())
-    val dashboardState: StateFlow<DashboardUiState> = _dashboardState.asStateFlow()
+    // Keyed by device and owned by the caller, so a device switch never shows the old device's stats
+    // and a poll ends with the window that started it instead of running for the life of the process.
+    private val dashboardStates = MutableStateFlow<Map<String, DashboardUiState>>(emptyMap())
+    private val dashboardPollers = mutableMapOf<Any, Job>()
+
+    fun dashboardState(deviceId: String?): Flow<DashboardUiState> =
+        dashboardStates.map { it[deviceId] ?: DashboardUiState() }.distinctUntilChanged()
+
+    private fun updateDashboard(deviceId: String, transform: (DashboardUiState) -> DashboardUiState) {
+        dashboardStates.update { it + (deviceId to transform(it[deviceId] ?: DashboardUiState())) }
+    }
+
+    fun stopDashboardPolling(owner: Any) {
+        synchronized(dashboardPollers) { dashboardPollers.remove(owner) }?.cancel()
+    }
 
     private val _developerOptionsState = MutableStateFlow(DeveloperOptionsState())
     val developerOptionsState: StateFlow<DeveloperOptionsState> =
@@ -83,7 +101,6 @@ class DevicesViewModel(
     private val _customCommandOutput = MutableStateFlow<CustomCommandResult?>(null)
     val customCommandOutput: StateFlow<CustomCommandResult?> = _customCommandOutput.asStateFlow()
 
-    private var dashboardPollingJob: Job? = null
 
     fun refreshDevices() = refreshDevicesUseCase()
 
@@ -155,18 +172,12 @@ class DevicesViewModel(
         }
     }
 
-    fun startDashboardPolling(deviceId: String?, packageName: String?) {
-        if (deviceId.isNullOrBlank()) {
-            _dashboardState.value = DashboardUiState()
-            dashboardPollingJob?.cancel()
-            dashboardPollingJob = null
-            return
-        }
-        dashboardPollingJob?.cancel()
-        dashboardPollingJob = scope.launch {
+    fun startDashboardPolling(owner: Any, deviceId: String?, packageName: String?) {
+        stopDashboardPolling(owner)
+        if (deviceId.isNullOrBlank()) return
+        val job = scope.launch {
             while (true) {
-                _dashboardState.value =
-                    _dashboardState.value.copy(loadingMetrics = true)
+                updateDashboard(deviceId) { it.copy(loadingMetrics = true) }
                 val release = repository.runCommandBlocking(
                     deviceId,
                     listOf("shell", "getprop", "ro.build.version.release"),
@@ -227,7 +238,8 @@ class DevicesViewModel(
                     if (ms > 0) (1000.0 / ms).roundToInt().toString() else "-"
                 } ?: "-"
 
-                _dashboardState.value = _dashboardState.value.copy(
+                val latency = estimateLatencyMs(deviceId)
+                updateDashboard(deviceId) { it.copy(
                     androidVersion = release.ifBlank { "-" },
                     apiLevel = api.ifBlank { "-" },
                     batteryPercent = if (batteryLevel == "-") "-" else "$batteryLevel%",
@@ -236,15 +248,16 @@ class DevicesViewModel(
                     memoryTotalGb = if (totalGb > 0) "%.1f".format(totalGb) else "-",
                     cpuUsagePercent = if (cpuUsage == "-") "-" else "$cpuUsage%",
                     networkMbPerSec = "0.0",
-                    latencyMs = estimateLatencyMs(deviceId),
+                    latencyMs = latency,
                     frameRateFps = frameRate,
                     frameTimeMs = frameTime ?: "-",
                     jankFrames = jankyFrames,
                     loadingMetrics = false,
-                )
+                ) }
                 delay(3000.milliseconds)
             }
         }
+        synchronized(dashboardPollers) { dashboardPollers[owner] = job }
     }
 
     fun setActionMessage(message: String) {
@@ -393,7 +406,7 @@ class DevicesViewModel(
             // so it must not be awaited — and must not be subject to the command timeout, which
             // would cut the recording short.
             val error =
-                repository.runDetached(deviceId, listOf("shell", "screenrecord", devicePath))
+                repository.runDetached(deviceId, listOf("shell", "screenrecord", DeviceShell.quote(devicePath)))
             if (error != null) setActionError(error) else setActionMessage("Screen recording started")
         }
     }
@@ -417,9 +430,9 @@ class DevicesViewModel(
             runLoggedBlocking(deviceId, listOf("shell", "kill", "-2", pid))
             waitForScreenrecordExit(deviceId)
             delay(500.milliseconds)
-            runLoggedBlocking(deviceId, listOf("pull", devicePath, localPath))
-            runLoggedBlocking(deviceId, listOf("shell", "rm", devicePath))
-            setActionMessage("Screen recording saved")
+            val pull = runLoggedBlocking(deviceId, listOf("pull", devicePath, localPath), LONG_ADB_TIMEOUT_SECONDS)
+            runLoggedBlocking(deviceId, listOf("shell", "rm", DeviceShell.quote(devicePath)))
+            reportOutcome(pull, success = "Screen recording saved", failure = "Couldn't save the recording")
         }
     }
 
@@ -434,27 +447,48 @@ class DevicesViewModel(
         }
         val devicePath = "/sdcard/${File(localPath).name}"
         scope.launch {
-            runLoggedBlocking(deviceId, listOf("shell", "screencap", "-p", devicePath))
-            runLoggedBlocking(deviceId, listOf("pull", devicePath, localPath))
-            runLoggedBlocking(deviceId, listOf("shell", "rm", devicePath))
-            if (showToast) setActionMessage("Screenshot saved")
+            val capture = runLoggedBlocking(deviceId, listOf("shell", "screencap", "-p", DeviceShell.quote(devicePath)))
+            if (capture.exitCode != 0) {
+                reportOutcome(capture, success = "", failure = "Couldn't take the screenshot")
+                return@launch
+            }
+            val pull = runLoggedBlocking(deviceId, listOf("pull", devicePath, localPath))
+            runLoggedBlocking(deviceId, listOf("shell", "rm", DeviceShell.quote(devicePath)))
+            if (pull.exitCode != 0 || showToast) {
+                reportOutcome(pull, success = "Screenshot saved", failure = "Couldn't save the screenshot")
+            }
         }
     }
 
-    fun takeBugreport(deviceId: String?, devicePath: String, localPath: String) {
+    // `adb bugreport <path>` writes the zip to the host path itself; the old /sdcard path made it
+    // write nowhere and then pull a file that never existed.
+    fun takeBugreport(deviceId: String?, localPath: String) {
         if (deviceId.isNullOrBlank()) {
             setActionError("Select a device first")
             return
         }
-        if (devicePath.isBlank() || localPath.isBlank()) {
-            setActionError("Bugreport paths missing")
+        if (localPath.isBlank()) {
+            setActionError("Bugreport path missing")
             return
         }
+        setActionMessage("Taking bugreport, this can take a few minutes")
         scope.launch {
-            runLoggedBlocking(deviceId, listOf("bugreport", devicePath))
-            runLoggedBlocking(deviceId, listOf("pull", devicePath, localPath))
-            runLoggedBlocking(deviceId, listOf("shell", "rm", devicePath))
-            setActionMessage("Bugreport saved")
+            val result = runLoggedBlocking(deviceId, listOf("bugreport", localPath), LONG_ADB_TIMEOUT_SECONDS)
+            val written = withContext(Dispatchers.IO) { File(localPath).length() > 0 }
+            reportOutcome(
+                if (written) result else result.copy(exitCode = result.exitCode.takeIf { it != 0 } ?: -1),
+                success = "Bugreport saved",
+                failure = "Bugreport failed",
+            )
+        }
+    }
+
+    private fun reportOutcome(result: CommandResult, success: String, failure: String) {
+        if (result.exitCode == 0) {
+            setActionMessage(success)
+        } else {
+            val reason = result.stderr.ifBlank { result.stdout }.trim().lineSequence().lastOrNull { it.isNotBlank() }
+            setActionError(if (reason.isNullOrBlank()) failure else "$failure: $reason")
         }
     }
 
@@ -517,7 +551,8 @@ class DevicesViewModel(
             timestamp = System.currentTimeMillis(),
             deviceId = deviceId,
             command = command,
-            output = output,
+            // History keeps 100 entries; a full dumpsys in each held tens of MB for the session.
+            output = output?.let { if (it.length > HISTORY_OUTPUT_CHARS) it.take(HISTORY_OUTPUT_CHARS) + "\n… truncated" else it },
             isError = isError,
         )
         _adbCommandHistory.value = (_adbCommandHistory.value + entry).takeLast(100)
@@ -539,9 +574,17 @@ class DevicesViewModel(
         }
     }
 
-    private suspend fun runLoggedBlocking(deviceId: String?, args: List<String>): CommandResult {
+    private suspend fun runLoggedBlocking(
+        deviceId: String?,
+        args: List<String>,
+        timeoutSeconds: Long? = null,
+    ): CommandResult {
         val commandText = formatCommand(deviceId, args.joinToString(" "))
-        val result = repository.runCommandBlocking(deviceId, args)
+        val result = if (timeoutSeconds == null) {
+            repository.runCommandBlocking(deviceId, args)
+        } else {
+            repository.runCommandBlocking(deviceId, args, timeoutSeconds)
+        }
         val output = result.stdout.ifBlank { result.stderr }.takeIf { it.isNotBlank() }
         logAdbCommand(
             deviceId = deviceId,
@@ -762,3 +805,5 @@ class DevicesViewModel(
         scope.cancel()
     }
 }
+
+private const val HISTORY_OUTPUT_CHARS = 64 * 1024

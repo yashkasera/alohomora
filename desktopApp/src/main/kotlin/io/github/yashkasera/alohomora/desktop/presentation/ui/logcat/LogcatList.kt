@@ -28,6 +28,7 @@ import io.github.yashkasera.alohomora.ui.theme.dimens
 fun LogcatList(
     entries: List<LogEntry>,
     modifier: Modifier = Modifier,
+    hiddenByFilters: Boolean = false,
     onTagClick: (String) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
@@ -62,7 +63,7 @@ fun LogcatList(
                 .padding(MaterialTheme.dimens.margin.md),
         ) {
             Text(
-                text = "Logcat output will appear here.",
+                text = if (hiddenByFilters) "No lines match the filters." else "Logcat output will appear here.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

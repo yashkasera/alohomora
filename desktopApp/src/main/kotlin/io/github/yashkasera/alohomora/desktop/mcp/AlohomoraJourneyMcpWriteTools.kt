@@ -34,8 +34,10 @@ fun registerAlohomoraJourneyWriteTools(
     registry: DeviceSessionRegistry,
     configStore: ConfigStore,
     confirmation: McpConfirmationBroker,
+    enabled: () -> Boolean = { true },
 ) {
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "save_journey",
         "Create or update a LOCAL-scope journey. Pass the full definition object " +
             "{id, name, description?, ordered?, allowUnexpected?, steps:[{id, eventName, ...}]}. " +
@@ -51,11 +53,12 @@ fun registerAlohomoraJourneyWriteTools(
         },
     ) { request ->
         val element = request.arguments?.get("definition")
-            ?: return@addTool errorResult("Missing required argument: definition")
+            ?: return@addWriteTool errorResult("Missing required argument: definition")
         AlohomoraJourneyMcpWriteData.saveJourney(configStore, element).toResult()
     }
 
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "share_journey",
         "Propose a journey to the team: push a branch and open (or link to) a review. Remote-affecting, " +
             "so it requires the developer to confirm in the desktop app. Requires a connected config repo.",
@@ -65,7 +68,7 @@ fun registerAlohomoraJourneyWriteTools(
         },
     ) { request ->
         val journeyId = request.str("journeyId")
-            ?: return@addTool errorResult("Missing required argument: journeyId")
+            ?: return@addWriteTool errorResult("Missing required argument: journeyId")
         AlohomoraJourneyMcpWriteData.shareJourney(
             configStore = configStore,
             confirmation = confirmation,
@@ -74,7 +77,8 @@ fun registerAlohomoraJourneyWriteTools(
         ).toResult()
     }
 
-    server.addTool(
+    server.addWriteTool(
+        enabled,
         "fire_deeplink",
         "Fire a catalogued deep link on a device. Validates args against the definition's typed params " +
             "(required/enum/int/uuid) and refuses malformed input, then opens it via 'am start'.",
@@ -91,8 +95,8 @@ fun registerAlohomoraJourneyWriteTools(
         },
     ) { request ->
         val handle = registry.resolve(request.str("deviceId"))
-            ?: return@addTool errorResult(noDeviceMessage(registry))
-        val id = request.str("id") ?: return@addTool errorResult("Missing required argument: id")
+            ?: return@addWriteTool errorResult(noDeviceMessage(registry))
+        val id = request.str("id") ?: return@addWriteTool errorResult("Missing required argument: id")
         AlohomoraJourneyMcpWriteData.fireDeepLink(
             configStore = configStore,
             deviceId = handle.deviceId,

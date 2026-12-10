@@ -146,6 +146,7 @@ fun LogcatPanel(
 
             LogcatList(
                 entries = uiState.filteredEntries,
+                hiddenByFilters = uiState.entries.isNotEmpty(),
                 modifier = Modifier.weight(1f),
                 onTagClick = logcatViewModel::updateTagFilter,
             )

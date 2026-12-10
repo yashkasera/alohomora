@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.data.devtools
 
+import kotlinx.coroutines.channels.Channel
 import io.github.yashkasera.alohomora.common.DeepLinkResultMessage
 import io.github.yashkasera.alohomora.common.DeepLinksSnapshotMessage
 import io.github.yashkasera.alohomora.common.SetDeepLinkCatalogMessage
@@ -180,6 +181,7 @@ class DevToolsRepositoryImpl(
     /** The last target passed to [connect]; replayed by [reconnect]. */
     @Volatile
     private var lastTarget: DevToolsTarget? = null
+    private var lastDeviceId: String? = null
 
     /** Serialises connect/disconnect so only one may mutate the connection at a time. */
     private val lifecycleMutex = Mutex()
@@ -308,9 +310,13 @@ class DevToolsRepositoryImpl(
                     remoteDataSource.connectOverUsbmux(target.usbmuxDeviceId, target.port)
             }
             socket = live
-            // A newer connect may have superseded us while we were connecting.
-            if (generation != myGeneration) return SessionOutcome.Retryable(established)
-            connection = socket
+            // Under the lock so a concurrent cancelConnectionLocked cannot run between the check and
+            // the write and leave `connection` pointing at a socket it already closed.
+            val current = lifecycleMutex.withLock {
+                // A newer connect may have superseded us while we were connecting.
+                (generation == myGeneration).also { if (it) connection = live }
+            }
+            if (!current) return SessionOutcome.Retryable(established)
             _state.value = DevToolsConnection.AwaitingAuth(host, port)
             _switching.value = false
             // Offer whatever token we hold for this device before the user is asked for
@@ -387,8 +393,8 @@ class DevToolsRepositoryImpl(
         } finally {
             watchdogJob?.cancel()
             socket?.close()
+            if (connection === socket) connection = null
             if (generation == myGeneration) {
-                connection = null
                 _switching.value = false
                 // The result messages these were waiting on died with the socket.
                 replayStore.abandonInFlight()
@@ -398,6 +404,7 @@ class DevToolsRepositoryImpl(
 
     override fun switchDevice(target: DevToolsTarget, deviceId: String?) {
         _currentDeviceId.value = deviceId
+        lastDeviceId = deviceId
         clearAll()
         val current = _state.value
         val isSameTarget = current is DevToolsConnection.Connected &&
@@ -418,50 +425,55 @@ class DevToolsRepositoryImpl(
         // Reuses the last target and the retained device id, so a server that was toggled back on
         // comes back with no OTP. connect() resets stoppedByServer, so the retry loop is live again.
         val target = lastTarget ?: return
+        // disconnect() clears the live id; without restoring it the probe carries no token and a
+        // successful pairing is saved under null, so every later drop asks for the code again.
+        if (_currentDeviceId.value == null) _currentDeviceId.value = lastDeviceId
         connect(target)
     }
 
     override fun disconnect() {
         scope.launch {
-            lifecycleMutex.withLock { cancelConnectionLocked() }
-            _state.value = DevToolsConnection.Disconnected
-            _switching.value = false
-            _currentDeviceId.value = null
-            clearAll()
+            // All inside the lock: a connect() that took it in the gap had its Connecting state,
+            // device id and fresh data overwritten by these writes.
+            lifecycleMutex.withLock {
+                cancelConnectionLocked()
+                _state.value = DevToolsConnection.Disconnected
+                _switching.value = false
+                _currentDeviceId.value = null
+                clearAll()
+            }
         }
     }
 
     override fun setThrottleProfile(profile: ThrottleProfile) {
-        scope.launch { sendMessage(SetThrottleProfileMessage(profile = profile)) }
+        post(SetThrottleProfileMessage(profile = profile))
     }
 
     override fun openDeepLinkOnDevice(url: String, open: Boolean, origin: String, error: String?) {
-        scope.launch {
-            sendMessage(RequestOpenDeepLinkMessage(url = url, open = open, origin = origin, error = error))
-        }
+        post(RequestOpenDeepLinkMessage(url = url, open = open, origin = origin, error = error))
     }
 
     override fun removeDeepLink(url: String?) {
-        scope.launch { sendMessage(RequestDeepLinkRemoveMessage(url = url)) }
+        post(RequestDeepLinkRemoveMessage(url = url))
     }
 
     override fun setDeepLinkCatalog(catalog: List<DeepLinkDef>) {
-        scope.launch { sendMessage(SetDeepLinkCatalogMessage(catalog = catalog)) }
+        post(SetDeepLinkCatalogMessage(catalog = catalog))
     }
 
     override fun setMockRules(rules: List<MockRule>) {
-        scope.launch { sendMessage(SetMockRulesMessage(rules = rules)) }
+        post(SetMockRulesMessage(rules = rules))
     }
 
     override fun setVpnThrottle(profile: ThrottleProfile, enabled: Boolean) {
-        scope.launch { sendMessage(SetVpnThrottleMessage(profile = profile, enabled = enabled)) }
+        post(SetVpnThrottleMessage(profile = profile, enabled = enabled))
     }
 
     override fun replayTraffic(request: ReplayRequest) {
         // Marked in flight before the send so the button reflects the click immediately. The device
         // always answers with a ReplayResultMessage, success or failure, which clears it.
         replayStore.markInFlight(request.sourceTraceId)
-        scope.launch { sendMessage(RequestReplayTraceMessage(request = request)) }
+        post(RequestReplayTraceMessage(request = request))
     }
 
     override fun dismissReplayError(sourceTraceId: String) = replayStore.dismissError(sourceTraceId)
@@ -471,19 +483,17 @@ class DevToolsRepositoryImpl(
     }
 
     override fun requestDatabaseSchema(databaseName: String) {
-        scope.launch { sendMessage(RequestDatabaseSchemaMessage(databaseName = databaseName)) }
+        post(RequestDatabaseSchemaMessage(databaseName = databaseName))
     }
 
     override fun requestDatabaseTable(databaseName: String, tableName: String, limit: Int) {
-        scope.launch {
-            sendMessage(
-                RequestDatabaseTableMessage(
-                    databaseName = databaseName,
-                    tableName = tableName,
-                    limit = limit,
-                ),
-            )
-        }
+        post(
+            RequestDatabaseTableMessage(
+                databaseName = databaseName,
+                tableName = tableName,
+                limit = limit,
+            ),
+        )
     }
 
     override fun requestDatabaseUpdate(
@@ -493,54 +503,46 @@ class DevToolsRepositoryImpl(
         columnName: String,
         newValue: String?,
     ) {
-        scope.launch {
-            sendMessage(
-                RequestDatabaseUpdateMessage(
-                    databaseName = databaseName,
-                    tableName = tableName,
-                    primaryKeys = primaryKeys,
-                    columnName = columnName,
-                    newValue = newValue,
-                ),
-            )
-        }
+        post(
+            RequestDatabaseUpdateMessage(
+                databaseName = databaseName,
+                tableName = tableName,
+                primaryKeys = primaryKeys,
+                columnName = columnName,
+                newValue = newValue,
+            ),
+        )
     }
 
     override fun requestCacheValue(key: String) {
-        scope.launch { sendMessage(RequestCacheValueMessage(key = key)) }
+        post(RequestCacheValueMessage(key = key))
     }
 
     override fun requestPluginDataUpdate(pluginId: String, key: String, value: String) {
-        scope.launch {
-            sendMessage(RequestPluginDataUpdateMessage(pluginId = pluginId, key = key, value = value))
-        }
+        post(RequestPluginDataUpdateMessage(pluginId = pluginId, key = key, value = value))
     }
 
     override fun requestCacheUpdate(storeName: String, key: String, newValue: String?, type: String) {
-        scope.launch {
-            sendMessage(
-                RequestCacheUpdateMessage(
-                    storeName = storeName,
-                    key = key,
-                    newValue = newValue,
-                    valueType = type,
-                ),
-            )
-        }
+        post(
+            RequestCacheUpdateMessage(
+                storeName = storeName,
+                key = key,
+                newValue = newValue,
+                valueType = type,
+            ),
+        )
     }
 
     override fun requestCacheDelete(storeName: String, key: String) {
-        scope.launch {
-            sendMessage(RequestCacheDeleteMessage(storeName = storeName, key = key))
-        }
+        post(RequestCacheDeleteMessage(storeName = storeName, key = key))
     }
 
     override fun requestCacheRefresh() {
-        scope.launch { sendMessage(RequestCacheRefreshMessage()) }
+        post(RequestCacheRefreshMessage())
     }
 
     override fun requestInitialState() {
-        scope.launch { sendMessage(RequestInitialStateMessage()) }
+        post(RequestInitialStateMessage())
     }
 
     override fun clearCaptured(traces: Boolean, events: Boolean, errors: Boolean, spans: Boolean) {
@@ -550,16 +552,14 @@ class DevToolsRepositoryImpl(
         if (events) eventStore.clear()
         if (errors) errorStore.clear()
         if (spans) spanStore.clear()
-        scope.launch {
-            sendMessage(
-                RequestClearMessage(
-                    traces = traces,
-                    events = events,
-                    errors = errors,
-                    spans = spans,
-                ),
-            )
-        }
+        post(
+            RequestClearMessage(
+                traces = traces,
+                events = events,
+                errors = errors,
+                spans = spans,
+            ),
+        )
     }
 
     override fun markTrafficViewed(id: String) = trafficStore.markViewed(id)
@@ -574,11 +574,37 @@ class DevToolsRepositoryImpl(
         // Gated: an app predating span capture decodes this as UnknownMessage and never answers,
         // so an ungated request would leave the panel waiting on a reply that is not coming.
         if (!spanStore.captureSupported.value) return
-        scope.launch { sendMessage(RequestTraceSpansMessage(traceId = traceId)) }
+        post(RequestTraceSpansMessage(traceId = traceId))
     }
 
     override fun submitOtp(otp: String) {
-        scope.launch { sendMessage(AuthResponseMessage(otp = otp, heartbeatSupported = true)) }
+        post(AuthResponseMessage(otp = otp, heartbeatSupported = true))
+    }
+
+    private class Outbound(val message: DevToolsMessage, val generation: Int?)
+
+    // One writer drains this in order. Each send used to be its own launch, so two quick
+    // SET_MOCK_RULES could reach the device swapped, leaving it on older rules than the UI shows.
+    private val outbox = Channel<Outbound>(Channel.UNLIMITED)
+
+    init {
+        scope.launch {
+            for (item in outbox) {
+                // A reply tied to a session (PONG) must not land on the next one.
+                if (item.generation != null && item.generation != generation) continue
+                try {
+                    sendMessage(item.message)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    println("[Alohomora] Send failed: ${e::class.simpleName}: ${e.message}")
+                }
+            }
+        }
+    }
+
+    private fun post(message: DevToolsMessage, generation: Int? = null) {
+        outbox.trySend(Outbound(message, generation))
     }
 
     private suspend fun sendMessage(message: DevToolsMessage) {
@@ -742,7 +768,7 @@ class DevToolsRepositoryImpl(
             }
 
             is PingMessage -> {
-                scope.launch { sendMessage(PongMessage(sequence = message.sequence)) }
+                post(PongMessage(sequence = message.sequence), generation)
             }
 
             is ServerShuttingDownMessage -> {

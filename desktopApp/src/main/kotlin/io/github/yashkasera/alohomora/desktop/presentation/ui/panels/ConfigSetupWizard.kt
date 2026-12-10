@@ -132,6 +132,7 @@ fun ConfigSetupWizard(
                 WizardStep.EXPLAIN -> AlohomoraFilledButton(
                     text = "Get started",
                     onClick = { step = WizardStep.CHOOSE },
+                    uppercase = false,
                 )
 
                 WizardStep.CHOOSE -> Unit // the two cards are the choice
@@ -154,19 +155,21 @@ fun ConfigSetupWizard(
                         } else {
                             null
                         },
+                        uppercase = false,
                     )
                 }
 
-                WizardStep.DONE -> AlohomoraFilledButton(text = "Done", onClick = onDismiss)
+                WizardStep.DONE -> AlohomoraFilledButton(text = "Done", onClick = onDismiss, uppercase = false)
             }
         },
         dismissButton = {
             when (step) {
-                WizardStep.EXPLAIN -> AlohomoraTextButton(text = "Cancel", onClick = onDismiss)
-                WizardStep.CHOOSE -> AlohomoraTextButton(text = "Back", onClick = { step = WizardStep.EXPLAIN })
+                WizardStep.EXPLAIN -> AlohomoraTextButton(text = "Cancel", onClick = onDismiss, uppercase = false)
+                WizardStep.CHOOSE -> AlohomoraTextButton(text = "Back", onClick = { step = WizardStep.EXPLAIN }, uppercase = false)
                 WizardStep.DETAILS -> AlohomoraTextButton(
                     text = "Back",
                     onClick = { if (!state.busy) step = WizardStep.CHOOSE },
+                    uppercase = false,
                 )
 
                 WizardStep.DONE -> null

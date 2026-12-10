@@ -77,6 +77,14 @@ internal class AdbServiceImpl(
             runner.run(command)
         }
 
+    override suspend fun runCommand(
+        deviceId: String?,
+        args: List<String>,
+        timeoutSeconds: Long,
+    ): AdbCommandResult = withContext(Dispatchers.IO) {
+        runner.run(if (deviceId.isNullOrBlank()) args else listOf("-s", deviceId) + args, timeoutSeconds)
+    }
+
     override suspend fun runDetached(deviceId: String?, args: List<String>): String? =
         withContext(Dispatchers.IO) {
             val command = if (deviceId.isNullOrBlank()) args else listOf("-s", deviceId) + args

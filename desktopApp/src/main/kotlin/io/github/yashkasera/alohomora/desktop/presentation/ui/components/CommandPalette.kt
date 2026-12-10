@@ -51,8 +51,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import io.github.yashkasera.alohomora.desktop.presentation.ui.theme.AlohomoraMotion
-import io.github.yashkasera.alohomora.desktop.app.displayModifier
 import io.github.yashkasera.alohomora.desktop.app.navigationShortcutDigit
+import io.github.yashkasera.alohomora.desktop.app.shortcutLabel
 import io.github.yashkasera.alohomora.desktop.presentation.ui.DesktopSection
 import io.github.yashkasera.alohomora.ui.components.AlohomoraHorizontalDivider
 import io.github.yashkasera.alohomora.ui.components.AlohomoraSearchTextField
@@ -116,10 +116,28 @@ fun CommandPalette(
         selectedIndex = selectedIndex.coerceIn(0, (filtered.size - 1).coerceAtLeast(0))
     }
 
-    LaunchedEffect(selectedIndex) {
-        if (filtered.isNotEmpty()) {
-            listState.animateScrollToItem(selectedIndex)
+    // Lazy item index of each action: category headers are items too, so the action index alone
+    // scrolled to the wrong row once a second category appeared.
+    val itemIndexOfAction = remember(filtered) {
+        var headers = 0
+        var lastCategory: ActionCategory? = null
+        filtered.mapIndexed { index, action ->
+            if (action.category != lastCategory) {
+                lastCategory = action.category
+                headers++
+            }
+            headers + index
         }
+    }
+
+    LaunchedEffect(selectedIndex, itemIndexOfAction) {
+        val target = itemIndexOfAction.getOrNull(selectedIndex) ?: return@LaunchedEffect
+        val info = listState.layoutInfo
+        val visible = info.visibleItemsInfo.any {
+            it.index == target && it.offset >= info.viewportStartOffset &&
+                it.offset + it.size <= info.viewportEndOffset
+        }
+        if (!visible) listState.animateScrollToItem((target - 1).coerceAtLeast(0))
     }
 
     LaunchedEffect(Unit) {
@@ -146,7 +164,7 @@ fun CommandPalette(
                 indication = null,
                 onClick = onDismiss,
             ),
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = Alignment.TopCenter,
     ) {
         val gradientBrush = Brush.verticalGradient(
             colors = listOf(
@@ -158,12 +176,12 @@ fun CommandPalette(
             visibleState = appear,
             enter = fadeIn(AlohomoraMotion.scrimFade) +
                 scaleIn(AlohomoraMotion.selectionIndicator, initialScale = 0.92f) +
-                slideInVertically(AlohomoraMotion.sheetEnter) { it / 8 },
+                slideInVertically(AlohomoraMotion.sheetEnter) { -it / 8 },
             exit = fadeOut(AlohomoraMotion.scrimFade),
         ) {
         Surface(
             modifier = Modifier
-                .padding(bottom = 48.dp)
+                .padding(top = 96.dp)
                 .width(640.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -218,6 +236,18 @@ fun CommandPalette(
                         }
                     },
             ) {
+                AlohomoraSearchTextField(
+                    query = query,
+                    onQueryChange = {
+                        query = it
+                        selectedIndex = 0
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(MaterialTheme.dimens.margin.lg)
+                        .focusRequester(focusRequester),
+                )
+                AlohomoraHorizontalDivider()
                 if (filtered.isEmpty()) {
                     Text(
                         "No matching commands",
@@ -228,8 +258,8 @@ fun CommandPalette(
                 } else {
                     LazyColumn(
                         state = listState,
-                        reverseLayout = true,
                         modifier = Modifier
+                            .weight(1f, fill = false)
                             .fillMaxWidth()
                             .heightIn(max = 400.dp)
                             .padding(
@@ -285,19 +315,6 @@ fun CommandPalette(
                     }
                 }
 
-                AlohomoraHorizontalDivider()
-
-                AlohomoraSearchTextField(
-                    query = query,
-                    onQueryChange = {
-                        query = it
-                        selectedIndex = 0
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(MaterialTheme.dimens.margin.lg)
-                        .focusRequester(focusRequester),
-                )
             }
         }
         }
@@ -409,7 +426,6 @@ fun buildCommandActions(
     onRevealRepo: () -> Unit,
     onClearErrors: () -> Unit,
 ): List<CommandAction> {
-    val mod = displayModifier()
     val actions = mutableListOf<CommandAction>()
 
     visibleSections.forEachIndexed { index, section ->
@@ -418,7 +434,7 @@ fun buildCommandActions(
             label = section.title,
             category = ActionCategory.NAVIGATION,
             icon = section.icon,
-            shortcutDisplay = navigationShortcutDigit(index)?.let { "$mod+$it" },
+            shortcutDisplay = navigationShortcutDigit(index)?.let { shortcutLabel("$it") },
             enabled = true,
             action = { onSectionChange(section) },
         )
@@ -429,47 +445,47 @@ fun buildCommandActions(
         label = "Preferences",
         category = ActionCategory.GENERAL,
         icon = Icons.Settings,
-        shortcutDisplay = "$mod+,",
+        shortcutDisplay = shortcutLabel(","),
         action = onShowSettings,
     )
     actions += CommandAction(
         id = "general_help",
-        label = "Keyboard Shortcuts",
+        label = "Keyboard shortcuts",
         category = ActionCategory.GENERAL,
         icon = Icons.CircleHelp,
-        shortcutDisplay = "$mod+/",
+        shortcutDisplay = shortcutLabel("/"),
         action = onShowHelp,
     )
     actions += CommandAction(
         id = "general_zoom_in",
-        label = "Zoom In",
+        label = "Zoom in",
         category = ActionCategory.GENERAL,
         icon = Icons.ZoomIn,
-        shortcutDisplay = "$mod++",
+        shortcutDisplay = shortcutLabel("+"),
         action = onZoomIn,
     )
     actions += CommandAction(
         id = "general_zoom_out",
-        label = "Zoom Out",
+        label = "Zoom out",
         category = ActionCategory.GENERAL,
         icon = Icons.ZoomOut,
-        shortcutDisplay = "$mod+-",
+        shortcutDisplay = shortcutLabel("-"),
         action = onZoomOut,
     )
     actions += CommandAction(
         id = "general_reset_zoom",
-        label = "Reset Zoom",
+        label = "Reset zoom",
         category = ActionCategory.GENERAL,
         icon = Icons.ZoomIn,
-        shortcutDisplay = "$mod+0",
+        shortcutDisplay = shortcutLabel("0"),
         action = onResetZoom,
     )
     actions += CommandAction(
         id = "general_focus_search",
-        label = "Focus Search",
+        label = "Focus search",
         category = ActionCategory.GENERAL,
         icon = Icons.Search,
-        shortcutDisplay = "$mod+F",
+        shortcutDisplay = shortcutLabel("F"),
         action = onFocusSearch,
     )
 
@@ -479,16 +495,16 @@ fun buildCommandActions(
 
         actions += CommandAction(
             id = "device_screenshot",
-            label = "Take Screenshot",
+            label = "Take screenshot",
             category = ActionCategory.DEVICE,
             icon = Icons.Camera,
-            shortcutDisplay = "$mod+Shift+S",
+            shortcutDisplay = shortcutLabel("S", shift = true),
             enabled = deviceReady,
             action = onTakeScreenshot,
         )
         actions += CommandAction(
             id = "device_force_stop",
-            label = "Force Stop App",
+            label = "Force stop app",
             category = ActionCategory.DEVICE,
             icon = Icons.X,
             enabled = deviceReady && hasPackage,
@@ -496,7 +512,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "device_launch",
-            label = "Launch App",
+            label = "Launch app",
             category = ActionCategory.DEVICE,
             icon = Icons.Play,
             enabled = deviceReady && hasPackage,
@@ -504,7 +520,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "device_clear_data",
-            label = "Clear App Data",
+            label = "Clear app data",
             category = ActionCategory.DEVICE,
             icon = Icons.Trash,
             enabled = deviceReady && hasPackage,
@@ -512,7 +528,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "device_reboot",
-            label = "Reboot Device",
+            label = "Reboot device",
             category = ActionCategory.DEVICE,
             icon = Icons.RefreshCw,
             enabled = deviceReady,
@@ -528,7 +544,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "device_data",
-            label = "Toggle Mobile Data",
+            label = "Toggle mobile data",
             category = ActionCategory.DEVICE,
             icon = Icons.Activity,
             enabled = deviceReady,
@@ -536,7 +552,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "device_clear_logcat",
-            label = "Clear Logcat",
+            label = "Clear logcat",
             category = ActionCategory.DEVICE,
             icon = Icons.Trash,
             enabled = deviceReady,
@@ -547,7 +563,7 @@ fun buildCommandActions(
             label = "Deep Link Builder",
             category = ActionCategory.DEVICE,
             icon = Icons.Link,
-            shortcutDisplay = "$mod+L",
+            shortcutDisplay = shortcutLabel("L"),
             enabled = deviceReady,
             action = onOpenDeepLinkBuilder,
         )
@@ -558,7 +574,7 @@ fun buildCommandActions(
         label = "Mock Rules",
         category = ActionCategory.DATA,
         icon = Icons.Server,
-        shortcutDisplay = "$mod+Shift+M",
+        shortcutDisplay = shortcutLabel("M", shift = true),
         enabled = isConnected,
         action = onOpenMockRules,
     )
@@ -568,7 +584,7 @@ fun buildCommandActions(
         label = "Event Journeys",
         category = ActionCategory.DATA,
         icon = Icons.Route,
-        shortcutDisplay = "$mod+Shift+J",
+        shortcutDisplay = shortcutLabel("J", shift = true),
         // Journeys are LOCAL-first and need no device connection to author.
         enabled = true,
         action = onOpenJourneys,
@@ -585,7 +601,7 @@ fun buildCommandActions(
 
     actions += CommandAction(
         id = "data_clear_traffic",
-        label = "Clear Traffic",
+        label = "Clear traffic",
         category = ActionCategory.DATA,
         icon = Icons.Trash,
         enabled = isConnected,
@@ -593,7 +609,7 @@ fun buildCommandActions(
     )
     actions += CommandAction(
         id = "data_clear_traces",
-        label = "Clear Traces",
+        label = "Clear traces",
         category = ActionCategory.DATA,
         icon = Icons.Trash,
         enabled = isConnected,
@@ -601,7 +617,7 @@ fun buildCommandActions(
     )
     actions += CommandAction(
         id = "data_clear_events",
-        label = "Clear Events",
+        label = "Clear events",
         category = ActionCategory.DATA,
         icon = Icons.Trash,
         enabled = isConnected,
@@ -609,7 +625,7 @@ fun buildCommandActions(
     )
     actions += CommandAction(
         id = "data_clear_errors",
-        label = "Clear Errors",
+        label = "Clear errors",
         category = ActionCategory.DATA,
         icon = Icons.Trash,
         enabled = isConnected,
@@ -620,7 +636,7 @@ fun buildCommandActions(
     if (developerMode) {
         actions += CommandAction(
             id = "git_sync",
-            label = "Sync Config Repo",
+            label = "Sync config repo",
             category = ActionCategory.GIT,
             icon = Icons.RefreshCw,
             enabled = true,
@@ -628,7 +644,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "git_reveal_repo",
-            label = "Reveal Config Repo",
+            label = "Reveal config repo",
             category = ActionCategory.GIT,
             icon = Icons.GitGraph,
             enabled = true,

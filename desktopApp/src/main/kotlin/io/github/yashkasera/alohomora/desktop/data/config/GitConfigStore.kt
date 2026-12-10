@@ -82,6 +82,7 @@ class GitConfigStore(
             val forge = selectForge(remoteUrl)
             val options = forge.pushOptions(branch, mainBranch)
             val push = git.push()
+                .setTimeout(GIT_NETWORK_TIMEOUT_SECONDS)
                 .setRemote(ORIGIN)
                 .setRefSpecs(RefSpec("$branch:$branch"))
                 .also { cmd ->
@@ -119,7 +120,10 @@ class GitConfigStore(
      */
     suspend fun sync(): SyncStatus = gitLock.withLock {
         withContext(Dispatchers.IO) {
-            git.fetch().also { if (credentials != null) it.setCredentialsProvider(credentials) }.call()
+            git.fetch()
+                .setTimeout(GIT_NETWORK_TIMEOUT_SECONDS)
+                .also { if (credentials != null) it.setCredentialsProvider(credentials) }
+                .call()
             var drift = compareWithRemote()
                 ?: return@withContext SyncStatus.UpToDate(System.currentTimeMillis())
             if (drift.behind > 0 && drift.ahead == 0) {
@@ -213,6 +217,7 @@ class GitConfigStore(
             credentials: CredentialsProvider? = null,
         ): GitConfigStore {
             val git = Git.cloneRepository()
+                .setTimeout(GIT_NETWORK_TIMEOUT_SECONDS)
                 .setURI(remoteUrl)
                 .setDirectory(repoDir)
                 .also { if (credentials != null) it.setCredentialsProvider(credentials) }
@@ -221,3 +226,7 @@ class GitConfigStore(
         }
     }
 }
+
+// Every call holds gitLock, which list() also takes; with no timeout a fetch stalled behind a VPN drop
+// blocked every team catalog, journey and mock-set read until the process exited.
+internal const val GIT_NETWORK_TIMEOUT_SECONDS = 30

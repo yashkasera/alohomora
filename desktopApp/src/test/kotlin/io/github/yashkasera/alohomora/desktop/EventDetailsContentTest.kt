@@ -66,15 +66,15 @@ class EventDetailsContentTest {
 
         // The body must fit the sheet. Measured unbounded it would grow to the payload's full height,
         // which is what the infinite-constraint crash was the symptom of.
-        val nameRow = onNodeWithText("App.Exception").fetchSemanticsNode()
+        val readRow = onNodeWithText("Read").fetchSemanticsNode()
         assertTrue(
-            nameRow.boundsInRoot.bottom <= sheetHeight.toFloat(),
+            readRow.boundsInRoot.bottom <= sheetHeight.toFloat(),
             "the body overflowed the sheet, so it was measured unbounded",
         )
     }
 
     @Test
-    fun `the event name and read state are shown`() = runComposeUiTest {
+    fun `the read state is shown`() = runComposeUiTest {
         setContent {
             AppTheme {
                 AlohomoraSideSheet(visible = true, onDismiss = {}, header = { Text("header") }) {
@@ -89,7 +89,6 @@ class EventDetailsContentTest {
             }
         }
 
-        onNodeWithText("App.Exception").assertIsDisplayed()
         onNodeWithText("Yes").assertIsDisplayed()
     }
 

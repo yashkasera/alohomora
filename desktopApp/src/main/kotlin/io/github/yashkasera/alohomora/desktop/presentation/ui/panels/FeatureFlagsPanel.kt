@@ -125,6 +125,7 @@ fun FeatureFlagsPanel(
                             label = source,
                             selected = uiState.selectedSource == source,
                             onClick = { featureFlagsViewModel.onSourceSelected(source) },
+                            uppercase = false,
                         )
                     }
                 }
@@ -239,7 +240,8 @@ private fun FeatureFlagRow(
                         overflow = TextOverflow.Ellipsis,
                     )
 
-                    FlagValuePreview(flag = flag)
+                    // Expanded, the formatted value below replaces the one-line preview.
+                    if (!expanded) FlagValuePreview(flag = flag)
                 }
 
                 val hasChips = flag.type != null || flag.source != null

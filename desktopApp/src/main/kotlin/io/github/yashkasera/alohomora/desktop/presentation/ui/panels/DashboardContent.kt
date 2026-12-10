@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,7 +100,8 @@ fun DashboardContent(
     val buildInfo by devToolsViewModel.buildInfo.collectAsState()
     val events by devToolsViewModel.events.collectAsState()
     val traffic by devToolsViewModel.traffic.collectAsState()
-    val dashboard by devicesViewModel.dashboardState.collectAsState()
+    val dashboardFlow = remember(selectedDevice?.id) { devicesViewModel.dashboardState(selectedDevice?.id) }
+    val dashboard by dashboardFlow.collectAsState(DashboardUiState())
     val scrollState = rememberScrollState()
 
     Scaffold(
@@ -125,25 +127,28 @@ fun DashboardContent(
                             text = "Screenshot",
                             onClick = onTakeScreenshot,
                             size = AlohomoraButtonSize.SMALL,
+                            uppercase = false,
                         )
                         // Filled and red while recording: an outlined button reading "Stop"
                         // does not communicate that something is currently running.
                         if (isRecording) {
                             AlohomoraFilledButton(
-                                text = "Stop Recording",
+                                text = "Stop recording",
                                 onClick = onRecordScreen,
                                 size = AlohomoraButtonSize.SMALL,
                                 containerColor = MaterialTheme.colorScheme.error,
+                                uppercase = false,
                             )
                         } else {
                             AlohomoraOutlinedButton(
                                 text = "Record",
                                 onClick = onRecordScreen,
                                 size = AlohomoraButtonSize.SMALL,
+                                uppercase = false,
                             )
                         }
                         AlohomoraOutlinedButton(
-                            text = "Deep Link",
+                            text = "Deep link",
                             onClick = onOpenDeepLinkBuilder,
                             size = AlohomoraButtonSize.SMALL,
                             leadingIcon = {
@@ -153,6 +158,7 @@ fun DashboardContent(
                                     modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                                 )
                             },
+                            uppercase = false,
                         )
                     }
                 },
@@ -178,7 +184,7 @@ fun DashboardContent(
 
                 val eventsCard: @Composable (Modifier) -> Unit = { modifier ->
                     DashboardListCard(
-                        title = "Recent Events",
+                        title = "Recent events",
                         onAction = onEventsClick,
                         isEmpty = events.isEmpty(),
                         icon = Icons.ChartLine,
@@ -205,7 +211,7 @@ fun DashboardContent(
 
                 val trafficCard: @Composable (Modifier) -> Unit = { modifier ->
                     DashboardListCard(
-                        title = "Recent Traffic",
+                        title = "Recent traffic",
                         onAction = onTrafficClick,
                         isEmpty = traffic.isEmpty(),
                         icon = Icons.Server,
@@ -271,17 +277,13 @@ private fun MetricsStrip(dashboard: DashboardUiState) {
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
     ) {
-        MetricTile("BATTERY", dashboard.batteryPercent, dashboard.batteryStatus, accentColor = MaterialTheme.alohomoraColors.success)
-        MetricTile("MEMORY", dashboard.memoryUsageGb, "/ ${dashboard.memoryTotalGb} GB", accentColor = MaterialTheme.alohomoraColors.info)
-        MetricTile("CPU", dashboard.cpuUsagePercent, accentColor = MaterialTheme.alohomoraColors.accent)
-        MetricTile("FPS", dashboard.frameRateFps, "${dashboard.frameTimeMs}ms", accentColor = MaterialTheme.colorScheme.primary)
-        MetricTile("JANK", dashboard.jankFrames, "frames", accentColor = MaterialTheme.alohomoraColors.warning)
-        MetricTile(
-            "LATENCY",
-            "${dashboard.latencyMs}ms",
-            valueColor = MaterialTheme.alohomoraColors.accent,
-            accentColor = MaterialTheme.alohomoraColors.accent,
-        )
+        val tile = Modifier.weight(1f)
+        MetricTile("BATTERY", dashboard.batteryPercent, dashboard.batteryStatus, accentColor = MaterialTheme.alohomoraColors.success, modifier = tile)
+        MetricTile("MEMORY", dashboard.memoryUsageGb, "/ ${dashboard.memoryTotalGb} GB", accentColor = MaterialTheme.alohomoraColors.info, modifier = tile)
+        MetricTile("CPU", dashboard.cpuUsagePercent, accentColor = MaterialTheme.alohomoraColors.accent, modifier = tile)
+        MetricTile("FPS", dashboard.frameRateFps, "${dashboard.frameTimeMs} ms", accentColor = MaterialTheme.colorScheme.primary, modifier = tile)
+        MetricTile("JANK", dashboard.jankFrames, "frames", accentColor = MaterialTheme.alohomoraColors.warning, modifier = tile)
+        MetricTile("LATENCY", dashboard.latencyMs, "ms", accentColor = MaterialTheme.alohomoraColors.accent, modifier = tile)
     }
 }
 
@@ -292,12 +294,15 @@ private fun MetricTile(
     subValue: String? = null,
     valueColor: Color = Color.Unspecified,
     accentColor: Color = Color.Unspecified,
+    modifier: Modifier = Modifier,
 ) {
+    // The poller reports "-" for an unread metric; a unit or "/ - GB" beside it read as garbage.
+    val unknown = value == "-"
     val resolvedValueColor =
         if (valueColor == Color.Unspecified) MaterialTheme.colorScheme.onSurface else valueColor
     val resolvedAccent =
         if (accentColor == Color.Unspecified) MaterialTheme.colorScheme.primary else accentColor
-    AlohomoraOutlinedCard(modifier = Modifier.widthIn(min = 140.dp)) {
+    AlohomoraOutlinedCard(modifier = modifier.widthIn(min = 140.dp)) {
         Column(modifier = Modifier.padding(MaterialTheme.dimens.margin.lg)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -318,11 +323,11 @@ private fun MetricTile(
             Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    value,
+                    if (unknown) "—" else value,
                     style = MaterialTheme.typography.titleLarge,
-                    color = resolvedValueColor,
+                    color = if (unknown) MaterialTheme.colorScheme.onSurfaceVariant else resolvedValueColor,
                 )
-                if (subValue != null) {
+                if (subValue != null && !unknown && !subValue.startsWith("- ")) {
                     Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.xs))
                     Text(
                         subValue,
@@ -477,8 +482,9 @@ private fun DashboardListCard(
                     }
                 }
                 AlohomoraTextButton(
-                    text = "View All",
+                    text = "View all",
                     onClick = onAction,
+                    uppercase = false,
                 )
             }
 

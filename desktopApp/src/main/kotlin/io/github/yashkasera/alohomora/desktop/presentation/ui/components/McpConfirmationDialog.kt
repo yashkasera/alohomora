@@ -3,7 +3,13 @@ package io.github.yashkasera.alohomora.desktop.presentation.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
@@ -37,7 +44,7 @@ fun McpConfirmationDialog(
     DialogWindow(
         title = "Alohomora",
         onCloseRequest = { pending.resolve(false) },
-        state = rememberDialogState(width = 440.dp, height = 220.dp),
+        state = rememberDialogState(width = 480.dp, height = 300.dp),
         resizable = false,
     ) {
         LaunchedEffect(Unit) {
@@ -47,35 +54,55 @@ fun McpConfirmationDialog(
         }
         AppTheme(isDarkState = isDarkState, themeId = themeId) {
             applyMacTitleBar(window)
-            Surface(modifier = Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = if (isMacOs) MacTitleBarHeight else 0.dp)
-                        .padding(MaterialTheme.dimens.margin.xxl),
-                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
+            McpConfirmationContent(pending, topInset = if (isMacOs) MacTitleBarHeight else 0.dp)
+        }
+    }
+}
+
+@Composable
+internal fun McpConfirmationContent(pending: PendingConfirmation, topInset: Dp = 0.dp) {
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = topInset)
+                .padding(MaterialTheme.dimens.margin.xxl),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
+        ) {
+            Text(pending.title, style = MaterialTheme.typography.titleMedium)
+            // Scrolls inside a fixed window: a long adb command or replay URL used to push Allow and
+            // Deny out of the non-resizable dialog, and cut off the part being approved.
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                val scroll = rememberScrollState()
+                SelectionContainer(
+                    Modifier.fillMaxSize().verticalScroll(scroll).padding(end = MaterialTheme.dimens.margin.md),
                 ) {
-                    Text(pending.title, style = MaterialTheme.typography.titleMedium)
                     Text(pending.message, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.weight(1f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            MaterialTheme.dimens.margin.sm,
-                            Alignment.End,
-                        ),
-                    ) {
-                        AlohomoraOutlinedButton(
-                            text = "Deny",
-                            size = AlohomoraButtonSize.SMALL,
-                            onClick = { pending.resolve(false) },
-                        )
-                        AlohomoraFilledButton(
-                            text = "Allow",
-                            onClick = { pending.resolve(true) },
-                        )
-                    }
                 }
+                VerticalScrollbar(
+                    adapter = rememberScrollbarAdapter(scroll),
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(
+                    MaterialTheme.dimens.margin.sm,
+                    Alignment.End,
+                ),
+            ) {
+                AlohomoraOutlinedButton(
+                    text = "Deny",
+                    size = AlohomoraButtonSize.SMALL,
+                    onClick = { pending.resolve(false) },
+                    uppercase = false,
+                )
+                AlohomoraFilledButton(
+                    text = "Allow",
+                    size = AlohomoraButtonSize.SMALL,
+                    onClick = { pending.resolve(true) },
+                    uppercase = false,
+                )
             }
         }
     }
