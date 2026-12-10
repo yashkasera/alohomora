@@ -1,6 +1,8 @@
 package io.github.yashkasera.alohomora.device
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -86,19 +88,34 @@ class ErrorScreenTest {
             .assertDoesNotExist()
     }
 
-    /**
-     * The FATAL chip is unconditional in `ErrorListItem` — [Error] carries no fatality flag and
-     * nothing in the row derives one, so every row gets the badge whether it came from the crash
-     * handler or from `recordError`. Asserted as it is, not as it reads.
-     */
+    /** Only the crash handler sets `isFatal`; a `recordError` row must not read as a crash. */
     @Test
-    fun everyErrorRowCarriesTheFatalBadge() {
-        console.seedErrors(error(reason = "java.lang.IllegalStateException: boom"))
-        val id = savedErrorIds().single()
+    fun onlyFatalRowsCarryTheFatalBadge() {
+        console.seedErrors(
+            error(reason = "java.lang.IllegalStateException: crashed", index = 0, fatal = true),
+            error(reason = "java.io.IOException: handled", index = 1),
+        )
+        val ids = savedErrorIdsByReason()
 
         compose.launchConsole(Routes.Error)
 
-        compose.onNodeWithTag(Errors.item(id)).assertTextContains("FATAL", substring = true)
+        compose.onNodeWithTag(Errors.item(ids.getValue("java.lang.IllegalStateException: crashed")))
+            .assertTextContains("FATAL", substring = true)
+        compose.onNodeWithTag(Errors.item(ids.getValue("java.io.IOException: handled")))
+            .assert(hasText("FATAL", substring = true).not())
+    }
+
+    @Test
+    fun repeatsOfOneErrorCollapseIntoOneRowWithACount() {
+        console.seedErrors(
+            error(reason = "java.lang.IllegalStateException: boom", index = 0),
+            error(reason = "java.lang.IllegalStateException: boom", index = 1),
+        )
+        val newest = runBlocking { listErrors().maxBy { it.time }.id }
+
+        compose.launchConsole(Routes.Error)
+
+        compose.onNodeWithTag(Errors.item(newest)).assertTextContains("×2", substring = true)
     }
 
     /** Unlike Traffic and Events, this screen clears immediately — there is no confirmation sheet. */

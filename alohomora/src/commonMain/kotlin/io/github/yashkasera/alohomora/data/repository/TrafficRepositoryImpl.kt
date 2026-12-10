@@ -9,16 +9,17 @@ internal class TrafficRepositoryImpl(private val dao: TrafficDao) : TrafficRepos
 
     // Base Repository implementation - delegates to list with empty method filter
     override fun list(query: String, page: Int, pageSize: Int): Flow<List<TrafficEntry>> =
-        list(query = query, method = "", page = page, pageSize = pageSize)
+        list(query = query, method = "", failedOnly = false, page = page, pageSize = pageSize)
 
     // Trace-specific list with method filtering
     override fun list(
         query: String,
         method: String,
+        failedOnly: Boolean,
         page: Int,
         pageSize: Int,
     ): Flow<List<TrafficEntry>> =
-        dao.list(query = query, method = method, page = page, pageSize = pageSize)
+        dao.list(query = query, method = method, failedOnly = failedOnly, page = page, pageSize = pageSize)
 
     override fun getById(id: String): Flow<TrafficEntry?> = dao.getById(id)
 
@@ -43,6 +44,6 @@ internal class TrafficRepositoryImpl(private val dao: TrafficDao) : TrafficRepos
 
     override fun count(): Flow<Long> = dao.count()
 
-    override fun count(query: String, method: String): Flow<Long> =
-        dao.countMatching(query = query, method = method)
+    override fun count(query: String, method: String, failedOnly: Boolean): Flow<Long> =
+        dao.countMatching(query = query, method = method, failedOnly = failedOnly)
 }

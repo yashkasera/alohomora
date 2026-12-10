@@ -35,8 +35,8 @@ internal interface TrafficDao {
     @Update(onConflict = OnConflictStrategy.REPLACE)
     suspend fun update(item: TrafficEntry): Int
 
-    @Query("SELECT id, status, host, path, `query`, method, duration, time, isViewed, replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy FROM TrafficEntry WHERE path LIKE '%' || :query || '%' AND method LIKE '%' || :method || '%' ORDER BY time DESC LIMIT :pageSize OFFSET :page * :pageSize")
-    fun list(query: String?, method: String?, page: Int, pageSize: Int): Flow<List<TrafficEntry>>
+    @Query("SELECT id, status, host, path, `query`, method, duration, time, isViewed, replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy, responseSize FROM TrafficEntry WHERE path LIKE '%' || :query || '%' AND method LIKE '%' || :method || '%' AND (:failedOnly = 0 OR $FAILED_SQL) ORDER BY time DESC LIMIT :pageSize OFFSET :page * :pageSize")
+    fun list(query: String?, method: String?, failedOnly: Boolean, page: Int, pageSize: Int): Flow<List<TrafficEntry>>
 
     /**
      * A Flow rather than a one-shot read: capture writes the trace from its own coroutine, so it
@@ -50,7 +50,7 @@ internal interface TrafficDao {
 
     @Query(
         "SELECT id, status, url, method, host, path, `query`, duration, time, isViewed," +
-            " replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy" +
+            " replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy, responseSize" +
             " FROM TrafficEntry ORDER BY time DESC LIMIT :limit",
     )
     suspend fun getLatestSummaries(limit: Int): List<TrafficEntry>
@@ -62,15 +62,15 @@ internal interface TrafficDao {
     fun count(): Flow<Long>
 
     /** The same predicate as [list], so a filtered list and its count cannot disagree. */
-    @Query("SELECT COUNT(*) FROM TrafficEntry WHERE path LIKE '%' || :query || '%' AND method LIKE '%' || :method || '%'")
-    fun countMatching(query: String, method: String): Flow<Long>
+    @Query("SELECT COUNT(*) FROM TrafficEntry WHERE path LIKE '%' || :query || '%' AND method LIKE '%' || :method || '%' AND (:failedOnly = 0 OR $FAILED_SQL)")
+    fun countMatching(query: String, method: String, failedOnly: Boolean): Flow<Long>
 
     @Query("Update TrafficEntry SET isViewed = 1 WHERE id = :id")
     suspend fun markAsViewed(id: String)
 
     @Query(
         "SELECT id, status, url, method, host, path, `query`, duration, time, isViewed," +
-            " replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy" +
+            " replayOf, requestBodyTruncated, responseBodyTruncated, mockedBy, responseSize" +
             " FROM TrafficEntry" +
             " WHERE isViewed = 0 AND $FAILED_SQL" +
             " ORDER BY time DESC LIMIT :limit",

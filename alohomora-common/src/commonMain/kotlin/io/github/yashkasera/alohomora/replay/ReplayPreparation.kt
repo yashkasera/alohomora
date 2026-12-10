@@ -201,3 +201,13 @@ fun TrafficEntry.toReplayRequest(binaryReplaySupported: Boolean = false): Replay
         bodyBase64 = binary,
     )
 }
+
+/**
+ * Captured header names a replay leaves out (redacted secrets and client-computed headers), so the
+ * editors can say the app re-supplies them instead of letting them vanish without a word.
+ */
+fun TrafficEntry.replayDroppedHeaderNames(): List<String> {
+    val captured = requestHeaders ?: return emptyList()
+    val kept = ReplayHeaders.sanitize(captured).keys
+    return captured.keys.filter { it !in kept }
+}

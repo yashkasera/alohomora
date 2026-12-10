@@ -23,7 +23,7 @@ internal interface ErrorDao {
     @Delete
     suspend fun delete(entity: Error)
 
-    @Query("SELECT id, place, reason, time, isViewed FROM Error WHERE reason LIKE '%' || :query || '%' OR place LIKE '%' || :query || '%' OR stackTrace LIKE '%' || :query || '%' ORDER BY time DESC LIMIT :pageSize OFFSET :page * :pageSize")
+    @Query("SELECT id, place, reason, time, isViewed, isFatal FROM Error WHERE reason LIKE '%' || :query || '%' OR place LIKE '%' || :query || '%' OR stackTrace LIKE '%' || :query || '%' ORDER BY time DESC LIMIT :pageSize OFFSET :page * :pageSize")
     fun list(query: String, page: Int, pageSize: Int): Flow<List<Error>>
 
     @Query("SELECT COUNT(*) FROM Error WHERE reason LIKE '%' || :query || '%' OR place LIKE '%' || :query || '%' OR stackTrace LIKE '%' || :query || '%'")
@@ -43,7 +43,7 @@ internal interface ErrorDao {
     @Query("SELECT * FROM Error ORDER BY id DESC LIMIT :limit")
     fun observeLatest(limit: Int): Flow<List<Error>>
 
-    @Query("SELECT id, place, reason, time, isViewed FROM Error WHERE isViewed = 0 ORDER BY time DESC LIMIT :limit")
+    @Query("SELECT id, place, reason, time, isViewed, isFatal FROM Error WHERE isViewed = 0 ORDER BY time DESC LIMIT :limit")
     fun observeUnviewed(limit: Int = 50): Flow<List<Error>>
 
     @Query("SELECT COUNT(*) FROM Error WHERE isViewed = 0")

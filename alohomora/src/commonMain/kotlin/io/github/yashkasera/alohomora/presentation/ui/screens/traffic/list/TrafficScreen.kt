@@ -1,8 +1,10 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.traffic.list
 
+import io.github.yashkasera.alohomora.common.countLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
@@ -33,6 +34,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yashkasera.alohomora.common.DateUtils
 import io.github.yashkasera.alohomora.common.TrafficEntry
+import io.github.yashkasera.alohomora.common.formatByteCount
+import io.github.yashkasera.alohomora.common.formatDuration
 import io.github.yashkasera.alohomora.presentation.ui.components.LoadMoreNearEnd
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCardDefaults
@@ -131,10 +134,11 @@ private fun TrafficTopBar(
 ) {
     val searchQuery by viewModel.query.collectAsStateWithLifecycle()
     val selectedMethod by viewModel.method.collectAsStateWithLifecycle()
+    val failedOnly by viewModel.failedOnly.collectAsStateWithLifecycle()
     Column {
         AlohomoraTopBar(
             title = "Traffic",
-            subtitle = if (state.calls.isEmpty()) null else "${state.totalCount} REQUESTS",
+            subtitle = if (state.calls.isEmpty()) null else countLabel(state.totalCount, "request").uppercase(),
             navigationIcon = {
                 AlohomoraIconButton(
                     onClick = onBackClick,
@@ -172,6 +176,8 @@ private fun TrafficTopBar(
                     if (method != selectedMethod) viewModel.setMethod(method)
                     else viewModel.setMethod("")
                 },
+                failedOnly = failedOnly,
+                onFailedClick = viewModel::toggleFailedOnly,
             )
             AlohomoraHorizontalDivider()
         }
@@ -234,7 +240,12 @@ private fun TrafficItem(call: TrafficEntry, modifier: Modifier = Modifier, onCli
                         modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                     )
                     Text(
-                        text = call.status?.toString() ?: "…",
+                        // Three characters fit the badge; "-1" read as a status code.
+                        text = when (call.status) {
+                            null -> "…"
+                            TrafficEntry.STATUS_NO_RESPONSE -> "ERR"
+                            else -> call.status.toString()
+                        },
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -253,7 +264,7 @@ private fun TrafficItem(call: TrafficEntry, modifier: Modifier = Modifier, onCli
                     ) {
                         MethodBadge(call.method.orEmpty())
                         Text(
-                            text = DateUtils.format(call.time ?: 0, DateUtils.Format.HH_MM_SS_2MS),
+                            text = DateUtils.format(call.time ?: 0, DateUtils.Format.HH_MM_SS_3MS),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -261,7 +272,10 @@ private fun TrafficItem(call: TrafficEntry, modifier: Modifier = Modifier, onCli
 
                     if (call.isMocked().not()) {
                         Text(
-                            text = "${call.duration}ms",
+                            text = listOfNotNull(
+                                formatDuration(call.duration).takeIf { !call.isPending() },
+                                call.responseSize?.takeIf { it >= 0 }?.let(::formatByteCount),
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.tertiary,
                         )
@@ -372,14 +386,25 @@ private fun TrafficItemMockedPreview() {
 private fun MethodFilterBar(
     selectedMethod: String?,
     onMethodClick: (String) -> Unit,
+    failedOnly: Boolean,
+    onFailedClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
+    // Wraps instead of scrolling: in a LazyRow DELETE sat off-screen with nothing hinting at it.
+    FlowRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = MaterialTheme.dimens.margin.xl),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
-        contentPadding = PaddingValues(horizontal = MaterialTheme.dimens.margin.xl),
     ) {
-        items(listOf("GET", "POST", "PUT", "PATCH", "DELETE")) { method ->
+        // Same predicate as the DAO's FAILED_SQL and the desktop: 4xx, 5xx or no response.
+        AlohomoraFilterChip(
+            label = "FAILED",
+            selected = failedOnly,
+            modifier = Modifier.testTag(AlohomoraTestTags.Traffic.FAILED_FILTER),
+            onClick = onFailedClick,
+        )
+        listOf("GET", "POST", "PUT", "PATCH", "DELETE").forEach { method ->
             AlohomoraFilterChip(
                 label = method,
                 selected = method.equals(selectedMethod, ignoreCase = true),
@@ -400,6 +425,8 @@ private fun MethodFilterBarSelectedPreview() {
             MethodFilterBar(
                 selectedMethod = "POST",
                 onMethodClick = {},
+                failedOnly = true,
+                onFailedClick = {},
                 modifier = Modifier.padding(vertical = MaterialTheme.dimens.margin.sm),
             )
         }
@@ -414,6 +441,8 @@ private fun MethodFilterBarNoneSelectedPreview() {
             MethodFilterBar(
                 selectedMethod = null,
                 onMethodClick = {},
+                failedOnly = false,
+                onFailedClick = {},
                 modifier = Modifier.padding(vertical = MaterialTheme.dimens.margin.sm),
             )
         }

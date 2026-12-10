@@ -77,7 +77,8 @@ class RequestTabSelectionTest {
         onNodeWithText("Request").performClick()
         waitForIdle()
 
-        onNodeWithText("X-Device: pixel", substring = true).assertIsDisplayed()
+        onNodeWithText("X-Device").assertIsDisplayed()
+        onNodeWithText("pixel").assertIsDisplayed()
         onNodeWithText("\"bank\": \"hdfc\"", substring = true).assertIsDisplayed()
     }
 

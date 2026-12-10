@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yashkasera.alohomora.common.BinaryBodyPreview
+import io.github.yashkasera.alohomora.common.CapturedBodyState
+import io.github.yashkasera.alohomora.common.DateUtils
+import io.github.yashkasera.alohomora.common.formatByteCount
+import io.github.yashkasera.alohomora.common.formatDuration
+import io.github.yashkasera.alohomora.common.requestBodyState
+import io.github.yashkasera.alohomora.common.responseBodyState
+import io.github.yashkasera.alohomora.common.statusLabel
 import io.github.yashkasera.alohomora.common.TrafficEntry
 import io.github.yashkasera.alohomora.desktop.app.DesktopBuildConfig
 import io.github.yashkasera.alohomora.desktop.presentation.model.TrafficUiState
@@ -64,13 +72,17 @@ import io.github.yashkasera.alohomora.desktop.presentation.viewmodel.NetworkRule
 import io.github.yashkasera.alohomora.desktop.presentation.viewmodel.TrafficViewModel
 import io.github.yashkasera.alohomora.desktop.util.pickSavePath
 import io.github.yashkasera.alohomora.replay.replayBlockedReason
+import io.github.yashkasera.alohomora.replay.replayDroppedHeaderNames
 import io.github.yashkasera.alohomora.replay.toReplayRequest
 import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCodeBlock
 import io.github.yashkasera.alohomora.ui.components.AlohomoraDropdownMenu
 import io.github.yashkasera.alohomora.ui.components.AlohomoraDropdownMenuItem
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilterChip
+import io.github.yashkasera.alohomora.ui.components.AlohomoraHeaderList
 import io.github.yashkasera.alohomora.ui.components.AlohomoraHorizontalDivider
+import io.github.yashkasera.alohomora.ui.components.CapturedBodyView
+import io.github.yashkasera.alohomora.ui.components.toHeaderText
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraOutlinedButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraPrimaryTabRow
@@ -466,7 +478,7 @@ fun TrafficDetailsSideSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "API Request",
+                            text = "Traffic",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -579,6 +591,7 @@ fun TrafficDetailsSideSheet(
             visible = showReplayDialog,
             initial = replayRequest,
             inFlight = replayState.isInFlight(traffic.id),
+            droppedHeaders = remember(traffic.id) { traffic.replayDroppedHeaderNames() },
             error = replayState.errorFor(traffic.id),
             onDismiss = {
                 showReplayDialog = false
@@ -685,6 +698,13 @@ fun DesktopTrafficDetailsContent(
     val tabs = listOf("Overview", "Request", "Response")
     val pagerState = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
+    @Suppress("DEPRECATION")
+    val clipboardManager = LocalClipboardManager.current
+    val copyFeedback = LocalCopyFeedback.current
+    val copyText: (String) -> Unit = { text ->
+        clipboardManager.setText(AnnotatedString(text))
+        copyFeedback("Copied")
+    }
 
     Column(modifier = modifier) {
         AlohomoraPrimaryTabRow(
@@ -710,8 +730,8 @@ fun DesktopTrafficDetailsContent(
         ) { page ->
             when (page) {
                 0 -> DesktopOverviewTab(traffic = traffic)
-                1 -> DesktopRequestTab(traffic = traffic)
-                else -> DesktopResponseTab(traffic = traffic)
+                1 -> DesktopRequestTab(traffic = traffic, onCopy = copyText)
+                else -> DesktopResponseTab(traffic = traffic, onCopy = copyText)
             }
         }
     }
@@ -753,83 +773,130 @@ private fun DesktopOverviewTab(traffic: TrafficEntry) {
         }
         AlohomoraHorizontalDivider(modifier = Modifier.padding(vertical = MaterialTheme.dimens.margin.sm))
         OverviewStatRow(
-            status = traffic.status?.toString() ?: "-",
-            duration = "${traffic.duration ?: 0} ms",
-            size = "${traffic.responseSize ?: 0} B",
+            status = traffic.statusLabel(),
+            duration = formatDuration(traffic.duration),
+            size = formatByteCount(traffic.responseSize),
         )
+        if (traffic.status == TrafficEntry.STATUS_NO_RESPONSE) {
+            KeyValueRow("Failure", traffic.message?.takeIf { it.isNotBlank() } ?: "No response")
+        }
         KeyValueRow("Host", traffic.host ?: "-")
         KeyValueRow("Scheme", traffic.scheme ?: "-")
         KeyValueRow("Query", traffic.query ?: "-")
-        KeyValueRow("Timestamp", (traffic.time ?: 0L).toString())
+        KeyValueRow("Request size", formatByteCount(traffic.requestSize))
+        KeyValueRow(
+            "Timestamp",
+            traffic.time?.let { DateUtils.format(it, DateUtils.Format.ISO_DATE_TIME) } ?: "-",
+        )
     }
 }
 
 @Composable
-private fun DesktopRequestTab(traffic: TrafficEntry) {
+private fun DesktopRequestTab(traffic: TrafficEntry, onCopy: (String) -> Unit) {
     // No outer scroll: the body is a JSON viewer that scrolls itself, and a same-direction parent
     // scroll would give it unbounded height. Headers scroll inside a capped box instead.
     var headersExpanded by remember(traffic.id) { mutableStateOf(true) }
+    val headers = traffic.requestHeaders.orEmpty()
 
-    val headerCount = traffic.requestHeaders?.values?.sumOf { it.size } ?: 0
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(
-                horizontal = MaterialTheme.dimens.margin.xl,
-                vertical = MaterialTheme.dimens.margin.lg,
-            ),
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
-    ) {
-        MethodBadge(traffic.method.orEmpty())
-        SelectionContainer {
-            Text(
-                text = traffic.url ?: "-",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-
-        CollapsibleSection(
-            title = "Headers",
-            count = headerCount,
-            expanded = headersExpanded,
-            onToggle = { headersExpanded = !headersExpanded },
+    BoxWithConstraints {
+        val headersMaxHeight = maxHeight * HEADERS_MAX_SHARE
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    horizontal = MaterialTheme.dimens.margin.xl,
+                    vertical = MaterialTheme.dimens.margin.lg,
+                ),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
         ) {
-            AlohomoraCodeBlock(
-                modifier = Modifier.heightIn(max = REQUEST_HEADERS_MAX_HEIGHT),
-                content = traffic.requestHeaders
-                    ?.flatMap { (key, values) -> values.map { "$key: $it" } }
-                    ?.joinToString("\n")
-                    .orEmpty()
-                    .ifBlank { "No headers" },
-            )
-        }
+            MethodBadge(traffic.method.orEmpty())
+            SelectionContainer {
+                Text(
+                    text = traffic.url ?: "-",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
 
-        SectionLabel("Body")
-        // A binary body has no text to show; requestBody holds only the placeholder.
-        val binary = traffic.requestBodyBase64
-        val body = traffic.requestBody
-        when {
-            binary != null -> AlohomoraCodeBlock(
-                isScrollable = false,
-                content = BinaryBodyPreview.describe(binary, traffic.requestContentType),
-            )
+            CollapsibleSection(
+                title = "Headers",
+                count = headers.values.sumOf { it.size },
+                expanded = headersExpanded,
+                onToggle = { headersExpanded = !headersExpanded },
+                onCopy = if (headers.isEmpty()) null else ({ onCopy(headers.toHeaderText()) }),
+            ) {
+                if (headers.isEmpty()) {
+                    EmptyLine("No headers")
+                } else {
+                    AlohomoraHeaderList(
+                        headers = headers,
+                        onCopyHeader = onCopy,
+                        modifier = Modifier
+                            .heightIn(max = headersMaxHeight)
+                            .verticalScroll(rememberScrollState()),
+                    )
+                }
+            }
 
-            body.isNullOrBlank() -> Text(
-                text = "No request body",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // A binary body has no text to show; requestBody holds only the placeholder.
+            val binary = traffic.requestBodyBase64
+            val bodyState = traffic.requestBodyState().takeIf { binary == null }
+            val body = traffic.requestBody
+            BodySectionHeader(
+                title = "Body",
+                onCopy = if (bodyState != null && body != null) ({ onCopy(body) }) else null,
             )
+            when {
+                binary != null -> AlohomoraCodeBlock(
+                    isScrollable = false,
+                    content = BinaryBodyPreview.describe(binary, traffic.requestContentType),
+                )
 
-            else -> Box(modifier = Modifier.weight(1f)) {
-                JsonTreeView(json = body, selectAcrossScroll = true)
+                bodyState == null -> EmptyLine("No request body")
+
+                else -> CapturedBodyView(
+                    state = bodyState,
+                    selectAcrossScroll = true,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
             }
         }
     }
 }
 
-private val REQUEST_HEADERS_MAX_HEIGHT = 220.dp
+@Composable
+private fun EmptyLine(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun BodySectionHeader(title: String, onCopy: (() -> Unit)?) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionLabel(title, modifier = Modifier.weight(1f))
+        if (onCopy != null) CopyButton(description = "Copy ${title.lowercase()}", onClick = onCopy)
+    }
+}
+
+@Composable
+private fun CopyButton(description: String, onClick: () -> Unit) {
+    AlohomoraIconButton(onClick = onClick) {
+        Icon(
+            imageVector = Icons.Copy,
+            contentDescription = description,
+            modifier = Modifier.size(MaterialTheme.dimens.icon.md),
+        )
+    }
+}
+
+/** Headers get at most this share of a tab, so the body under them stays reachable. */
+private const val HEADERS_MAX_SHARE = 0.4f
 
 /**
  * A section whose body folds away behind a chevron. Used in the request detail tab so a long
@@ -843,6 +910,7 @@ private fun CollapsibleSection(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     count: Int = 0,
+    onCopy: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Column(
@@ -864,10 +932,11 @@ private fun CollapsibleSection(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(MaterialTheme.dimens.icon.md),
             )
-            SectionLabel(title)
+            SectionLabel(title, modifier = Modifier.weight(1f))
             if (count > 0) {
                 AlohomoraChip(label = count.toString(), uppercase = false)
             }
+            if (onCopy != null) CopyButton(description = "Copy all ${title.lowercase()}", onClick = onCopy)
         }
         AnimatedVisibility(visible = expanded) {
             content()
@@ -876,7 +945,11 @@ private fun CollapsibleSection(
 }
 
 @Composable
-private fun DesktopResponseTab(traffic: TrafficEntry) {
+private fun DesktopResponseTab(traffic: TrafficEntry, onCopy: (String) -> Unit) {
+    var headersExpanded by remember(traffic.id) { mutableStateOf(false) }
+    val headers = traffic.responseHeaders.orEmpty()
+    val bodyState = traffic.responseBodyState()
+
     Column {
         Row(
             modifier = Modifier
@@ -885,32 +958,63 @@ private fun DesktopResponseTab(traffic: TrafficEntry) {
                     horizontal = MaterialTheme.dimens.margin.xl,
                     vertical = MaterialTheme.dimens.margin.md,
                 ),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xl),
         ) {
             Text(
-                text = "Status: ${traffic.status ?: "-"}",
+                text = "Status: ${traffic.statusLabel()}",
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "Size: ${formatByteCount(traffic.responseSize)}",
                 style = MaterialTheme.typography.labelMedium,
             )
             Text(
-                text = "Duration: ${traffic.duration ?: 0} ms",
+                text = "Duration: ${formatDuration(traffic.duration)}",
                 style = MaterialTheme.typography.labelMedium,
             )
         }
         AlohomoraHorizontalDivider()
-        Box(
-            modifier = Modifier.padding(
-                horizontal = MaterialTheme.dimens.margin.xl,
-                vertical = MaterialTheme.dimens.margin.lg,
-            ),
-        ) {
-            JsonTreeView(
-                json = traffic.responseBody.orEmpty().ifBlank { "{}" },
-                selectAcrossScroll = true,
-            )
+        BoxWithConstraints(modifier = Modifier.weight(1f)) {
+            val headersMaxHeight = maxHeight * HEADERS_MAX_SHARE
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        horizontal = MaterialTheme.dimens.margin.xl,
+                        vertical = MaterialTheme.dimens.margin.lg,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
+            ) {
+                if (headers.isNotEmpty()) {
+                    CollapsibleSection(
+                        title = "Headers",
+                        count = headers.values.sumOf { it.size },
+                        expanded = headersExpanded,
+                        onToggle = { headersExpanded = !headersExpanded },
+                        onCopy = { onCopy(headers.toHeaderText()) },
+                    ) {
+                        AlohomoraHeaderList(
+                            headers = headers,
+                            onCopyHeader = onCopy,
+                            modifier = Modifier
+                                .heightIn(max = headersMaxHeight)
+                                .verticalScroll(rememberScrollState()),
+                        )
+                    }
+                }
+                val copyable = (bodyState as? CapturedBodyState.Json)?.text
+                    ?: (bodyState as? CapturedBodyState.Text)?.text
+                BodySectionHeader(title = "Body", onCopy = copyable?.let { text -> { onCopy(text) } })
+                CapturedBodyView(
+                    state = bodyState,
+                    selectAcrossScroll = true,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
         }
     }
 }
-
 
 @Composable
 private fun OverviewStatRow(status: String, duration: String, size: String) {

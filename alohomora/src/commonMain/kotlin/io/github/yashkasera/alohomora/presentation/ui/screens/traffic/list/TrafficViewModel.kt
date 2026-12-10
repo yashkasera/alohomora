@@ -26,7 +26,11 @@ internal data class TrafficState(
     val isClearing: Boolean = false,
 )
 
-private data class TrafficFilter(val query: String = "", val method: String = "")
+private data class TrafficFilter(
+    val query: String = "",
+    val method: String = "",
+    val failedOnly: Boolean = false,
+)
 
 private const val PAGE_SIZE = 20
 
@@ -39,17 +43,27 @@ internal class TrafficViewModel(
 
     private val _method = MutableStateFlow("")
     val method = _method.asStateFlow()
+
+    private val _failedOnly = MutableStateFlow(false)
+    val failedOnly = _failedOnly.asStateFlow()
     private val showClearConfirmation = MutableStateFlow(false)
     private val isClearing = MutableStateFlow(false)
 
     private val filter = MutableStateFlow(TrafficFilter())
 
     private val window = LiveWindow(TrafficFilter(), PAGE_SIZE) { filter, limit ->
-        trafficRepository.list(query = filter.query, method = filter.method, pageSize = limit)
+        trafficRepository.list(
+            query = filter.query,
+            method = filter.method,
+            failedOnly = filter.failedOnly,
+            pageSize = limit,
+        )
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val totalCount = filter.flatMapLatest { trafficRepository.count(it.query, it.method) }
+    private val totalCount = filter.flatMapLatest {
+        trafficRepository.count(it.query, it.method, it.failedOnly)
+    }
 
     val state: StateFlow<TrafficState> = combine(
         window.items,
@@ -84,8 +98,17 @@ internal class TrafficViewModel(
         applyFilter()
     }
 
+    fun toggleFailedOnly() {
+        _failedOnly.value = !_failedOnly.value
+        applyFilter()
+    }
+
     private fun applyFilter() {
-        val next = TrafficFilter(query = _query.value, method = _method.value)
+        val next = TrafficFilter(
+            query = _query.value,
+            method = _method.value,
+            failedOnly = _failedOnly.value,
+        )
         filter.value = next
         window.setFilter(next)
     }

@@ -68,19 +68,20 @@ class EventsScreenTest {
     }
 
     @Test
-    fun propertiesPreviewIsShownByDefault() {
+    fun aOneLinePropertiesSummaryIsShownByDefault() {
         console.seedEvents(
             event(name = "Checkout.Started", properties = mapOf("cartId" to "c-77")),
         )
 
         compose.launchConsole(Routes.Events)
 
-        compose.onNodeWithText("cartId", substring = true, useUnmergedTree = true)
-            .assertIsDisplayed()
+        compose.onNodeWithText("cartId: c-77", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("\"cartId\"", substring = true, useUnmergedTree = true)
+            .assertDoesNotExist()
     }
 
     @Test
-    fun propertiesPreviewIsHiddenOnceTheEyeIsToggled() {
+    fun propertiesExpandToJsonOnceToggled() {
         console.seedEvents(
             event(name = "Checkout.Started", properties = mapOf("cartId" to "c-77")),
         )
@@ -89,8 +90,8 @@ class EventsScreenTest {
         compose.onNodeWithTag(Events.PROPERTIES_TOGGLE).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("cartId", substring = true, useUnmergedTree = true)
-            .assertDoesNotExist()
+        compose.onNodeWithText("\"cartId\": \"c-77\"", substring = true, useUnmergedTree = true)
+            .assertIsDisplayed()
     }
 
     @Test

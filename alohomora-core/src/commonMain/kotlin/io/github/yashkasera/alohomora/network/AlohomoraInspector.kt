@@ -194,6 +194,10 @@ val AlohomoraInspector = createClientPlugin("AlohomoraInspector") {
 
                     else -> {
                         val raw = response.bodyAsText()
+                        // contentLength() is null once ContentEncoding has decompressed the body.
+                        if (entity.responseSize == null) {
+                            entity.responseSize = raw.encodeToByteArray().size.toLong()
+                        }
                         if (raw.looksDecodedFromBinary()) {
                             TrafficEntry.UNABLE_PARSE_MESSAGE
                         } else {

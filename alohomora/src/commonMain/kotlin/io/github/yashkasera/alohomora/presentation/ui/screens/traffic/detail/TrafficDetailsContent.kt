@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,21 +49,31 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import io.github.yashkasera.alohomora.common.BinaryBodyPreview
+import io.github.yashkasera.alohomora.common.CapturedBodyState
+import io.github.yashkasera.alohomora.common.formatByteCount
+import io.github.yashkasera.alohomora.common.formatDuration
+import io.github.yashkasera.alohomora.common.requestBodyState
+import io.github.yashkasera.alohomora.common.responseBodyState
+import io.github.yashkasera.alohomora.common.statusLabel
 import io.github.yashkasera.alohomora.common.DateUtils
 import io.github.yashkasera.alohomora.common.TrafficEntry
 import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCodeBlock
+import io.github.yashkasera.alohomora.ui.components.AlohomoraHeaderList
+import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
+import io.github.yashkasera.alohomora.ui.components.CapturedBodyView
+import io.github.yashkasera.alohomora.ui.components.toHeaderText
 import io.github.yashkasera.alohomora.ui.components.AlohomoraHorizontalDivider
 import io.github.yashkasera.alohomora.ui.components.AlohomoraOutlinedButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraPrimaryTabRow
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTab
-import io.github.yashkasera.alohomora.ui.components.jsonviewer.JsonTreeView
 import io.github.yashkasera.alohomora.ui.icons.ChevronDown
 import io.github.yashkasera.alohomora.ui.icons.Clock
 import io.github.yashkasera.alohomora.ui.icons.Icons
-import io.github.yashkasera.alohomora.ui.icons.RefreshCw
+import io.github.yashkasera.alohomora.ui.icons.Link
+import io.github.yashkasera.alohomora.ui.icons.AlertTriangle
+import io.github.yashkasera.alohomora.ui.icons.Copy
 import io.github.yashkasera.alohomora.ui.icons.Search
 import io.github.yashkasera.alohomora.ui.icons.Server
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
@@ -69,9 +81,6 @@ import io.github.yashkasera.alohomora.ui.theme.alohomoraColors
 import io.github.yashkasera.alohomora.ui.theme.dimens
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
-import kotlin.math.log10
-import kotlin.math.pow
-import kotlin.math.round
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -145,6 +154,7 @@ internal fun TrafficDetailsContent(
                     ResponseTab(
                         trace = trace,
                         listState = responseListState,
+                        onCopy = onCopy,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -187,14 +197,12 @@ private fun OverviewTab(entry: TrafficEntry) {
 
     Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xxl))
 
-    val requestSize = entry.requestSize ?: 0
-    val responseSize = entry.responseSize ?: 0L
-
     HeroStatsSection(
-        statusCode = entry.status ?: 0,
-        latencyMs = entry.duration ?: 0,
-        responseSize = responseSize,
-        requestSize = requestSize,
+        statusCode = entry.status,
+        statusText = entry.statusText(),
+        latency = formatDuration(entry.duration),
+        responseSize = formatByteCount(entry.responseSize),
+        requestSize = entry.requestSize?.takeIf { it > 0 }?.let(::formatByteCount),
         format = entry.responseContentType ?: "*",
     )
 
@@ -202,7 +210,7 @@ private fun OverviewTab(entry: TrafficEntry) {
 
     InfoRowsSection(trace = entry)
 
-    Spacer(modifier = Modifier.height(ToolbarClearance))
+    Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xxl))
 }
 
 @Composable
@@ -235,39 +243,25 @@ private fun RequestTab(trace: TrafficEntry, onCopy: (String) -> Unit) {
             style = MaterialTheme.typography.labelLarge,
         )
 
-        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xxl))
+        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
 
-        // Request headers section with formatted display
         trace.requestHeaders?.ifEmpty { null }?.let { headers ->
-            val formattedHeaders = formatHeaders(headers)
-            val headerCount = headers.values.sumOf { it.size }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionHeader(title = "REQUEST HEADERS")
-                Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.sm))
-                AlohomoraChip(label = headerCount.toString())
-            }
-
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(MaterialTheme.dimens.margin.lg),
+            var expanded by remember(trace.id) { mutableStateOf(true) }
+            HeadersSectionHeader(
+                title = "REQUEST HEADERS",
+                headers = headers,
+                expanded = expanded,
+                onToggle = { expanded = !expanded },
+                onCopy = onCopy,
+            )
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
             ) {
-                formattedHeaders.forEach { headerLine ->
-                    Text(
-                        text = headerLine,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
-                }
+                AlohomoraHeaderList(headers = headers, onCopyHeader = onCopy)
             }
-
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xxl))
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
         }
 
         // A binary body has no text to show, so what it is is shown instead. requestBody holds only
@@ -284,68 +278,60 @@ private fun RequestTab(trace: TrafficEntry, onCopy: (String) -> Unit) {
                 )
             }
 
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
             AlohomoraCodeBlock(
                 content = BinaryBodyPreview.describe(binaryBody, trace.requestContentType),
                 isScrollable = false,
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
         }
 
         // Only rendered when there is a body. A GET has none, and showing an empty block plus
         // a badge reading "*" (the subtype of a wildcard content type) made a normal request
         // look like a capture failure.
-        val requestBody = trace.requestBody?.takeIf { it.isNotBlank() && binaryBody == null }
-        if (requestBody != null) {
+        val bodyState = trace.requestBodyState().takeIf { binaryBody == null }
+        val requestBody = trace.requestBody
+        if (bodyState != null && requestBody != null) {
             val requestFormat = detectFormatFromContentType(trace.requestContentType)
             val subtype = requestFormat.contentSubtype.uppercase()
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionHeader(title = "REQUEST BODY")
+                SectionHeader(title = "REQUEST BODY", modifier = Modifier.weight(1f))
                 // Omitted for a wildcard content type; "*" told the user nothing.
                 if (subtype != "*") {
-                    Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.sm))
                     AlohomoraChip(
                         label = subtype,
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     )
                 }
+                CopyIconButton(description = "Copy request body") { onCopy(requestBody) }
             }
 
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+            if (trace.requestBodyTruncated) {
+                TruncatedLabel()
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
+            }
             AlohomoraCodeBlock(
                 content = requestBody,
                 isScrollable = false,
+                jsonPrettify = bodyState is CapturedBodyState.Json,
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
         }
 
-        // Action buttons
-        Row(modifier = Modifier.fillMaxWidth()) {
-            // Not for a binary body: the only text there is the placeholder.
-            if (trace.requestBody.isNullOrEmpty().not() && binaryBody == null) {
-                AlohomoraOutlinedButton(
-                    text = "Copy JSON",
-                    onClick = {
-                        onCopy(requestBody ?: trace.responseBody ?: "")
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.lg))
-            }
-            AlohomoraOutlinedButton(
-                text = "Copy cURL",
-                onClick = { onCopy(trace.curlCommand()) },
-                modifier = Modifier.weight(1f),
-            )
-        }
+        AlohomoraOutlinedButton(
+            text = "Copy cURL",
+            onClick = { onCopy(trace.curlCommand()) },
+            modifier = Modifier.fillMaxWidth(),
+        )
 
-        Spacer(modifier = Modifier.height(ToolbarClearance))
+        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xxl))
     }
 }
 
@@ -353,81 +339,144 @@ private fun RequestTab(trace: TrafficEntry, onCopy: (String) -> Unit) {
 private fun ResponseTab(
     trace: TrafficEntry,
     listState: LazyListState,
+    onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val responseSize = trace.responseSize ?: 0L
     val responseFormat = detectFormatFromContentType(trace.responseContentType)
+    val bodyState = trace.responseBodyState()
 
-    Column(
-        modifier = Modifier
-            .padding(MaterialTheme.dimens.margin.md)
-            // JsonTreeView exposes no contentPadding, so the clearance for the floating toolbar
-            // has to shrink the scroll viewport instead of padding the last row.
-            .padding(bottom = ToolbarClearance),
-    ) {
-        ResponseMetadata(
-            statusCode = trace.status ?: 0,
-            format = responseFormat,
-            sizeBytes = responseSize,
-        )
-        trace.responseHeaders?.let { headers ->
-            val formattedHeaders = formatHeaders(headers)
-            val headerCount = headers.values.sumOf { it.size }
-            var expanded by remember { mutableStateOf(false) }
-            val chevronRotation by animateFloatAsState(
-                targetValue = if (expanded) 180f else 0f,
-                animationSpec = spring(),
+    BoxWithConstraints(modifier = modifier) {
+        // Headers get at most this share of the tab so the body below them is always reachable.
+        val headersMaxHeight = maxHeight * 0.45f
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = MaterialTheme.dimens.margin.md)
+                .padding(bottom = MaterialTheme.dimens.margin.md),
+        ) {
+            ResponseMetadata(
+                statusCode = trace.status,
+                statusText = trace.statusText(),
+                format = responseFormat,
+                size = formatByteCount(trace.responseSize),
             )
+            trace.responseHeaders?.ifEmpty { null }?.let { headers ->
+                var expanded by remember(trace.id) { mutableStateOf(false) }
+                HeadersSectionHeader(
+                    title = "RESPONSE HEADERS",
+                    headers = headers,
+                    expanded = expanded,
+                    onToggle = { expanded = !expanded },
+                    onCopy = onCopy,
+                )
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    AlohomoraHeaderList(
+                        headers = headers,
+                        onCopyHeader = onCopy,
+                        modifier = Modifier
+                            .heightIn(max = headersMaxHeight)
+                            .verticalScroll(rememberScrollState()),
+                    )
+                }
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+            }
+
+            val copyableBody = when (bodyState) {
+                is CapturedBodyState.Json -> bodyState.text
+                is CapturedBodyState.Text -> bodyState.text
+                else -> null
+            }
             Row(
-                modifier = Modifier.fillMaxWidth()
-                    .padding(vertical = MaterialTheme.dimens.margin.lg)
-                    .clickable {
-                        expanded = !expanded
-                    },
+                modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.dimens.margin.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SectionHeader(
-                    modifier = Modifier.weight(1f),
-                    title = "RESPONSE HEADERS",
-                )
-                AlohomoraChip(label = headerCount.toString())
-                Icon(
-                    imageVector = Icons.ChevronDown,
-                    contentDescription = "Expand",
-                    modifier = Modifier
-                        .size(MaterialTheme.dimens.icon.lg)
-                        .rotate(chevronRotation),
-                )
-            }
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                Column {
-                    AlohomoraCodeBlock(
-                        isScrollable = false,
-                        accentBorder = trace.isFailed(),
-                        content = formattedHeaders.joinToString("\n"),
-                    )
-                    Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
+                SectionHeader(title = "RESPONSE BODY", modifier = Modifier.weight(1f))
+                if (copyableBody != null) {
+                    CopyIconButton(description = "Copy response body") { onCopy(copyableBody) }
                 }
             }
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
+            CapturedBodyView(
+                state = bodyState,
+                listState = listState,
+                modifier = Modifier.weight(1f, fill = false),
+            )
         }
+    }
+}
 
-        JsonTreeView(
-            json = trace.responseBody ?: "{}",
-            listState = listState,
+@Composable
+private fun HeadersSectionHeader(
+    title: String,
+    headers: Map<String, List<String>>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onCopy: (String) -> Unit,
+) {
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = spring(),
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onToggle)
+            .padding(vertical = MaterialTheme.dimens.margin.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionHeader(modifier = Modifier.weight(1f), title = title)
+        AlohomoraChip(label = headers.values.sumOf { it.size }.toString())
+        CopyIconButton(description = "Copy all headers") { onCopy(headers.toHeaderText()) }
+        Icon(
+            imageVector = Icons.ChevronDown,
+            contentDescription = if (expanded) "Collapse" else "Expand",
+            modifier = Modifier
+                .size(MaterialTheme.dimens.icon.lg)
+                .rotate(chevronRotation),
         )
     }
 }
 
 @Composable
+private fun CopyIconButton(description: String, onClick: () -> Unit) {
+    AlohomoraIconButton(onClick = onClick) {
+        Icon(
+            imageVector = Icons.Copy,
+            contentDescription = description,
+            modifier = Modifier.size(MaterialTheme.dimens.icon.md),
+        )
+    }
+}
+
+@Composable
+private fun TruncatedLabel() {
+    AlohomoraChip(
+        label = "Truncated at capture limit",
+        uppercase = false,
+        containerColor = MaterialTheme.alohomoraColors.warning.copy(alpha = 0.12f),
+        contentColor = MaterialTheme.alohomoraColors.warning,
+    )
+}
+
+/** Code plus reason phrase for a real status, or the label for the two rows that have none. */
+private fun TrafficEntry.statusText(): String {
+    val code = status ?: return statusLabel()
+    if (code !in 100..599) return statusLabel()
+    return HttpStatusCode.fromValue(code).toString()
+}
+
+@Composable
 private fun HeroStatsSection(
-    statusCode: Int,
-    latencyMs: Long,
-    responseSize: Long,
-    requestSize: Long,
+    statusCode: Int?,
+    statusText: String,
+    latency: String,
+    responseSize: String,
+    requestSize: String?,
     format: String,
 ) {
     Column {
@@ -447,7 +496,7 @@ private fun HeroStatsSection(
                 ),
         ) {
             Text(
-                text = HttpStatusCode.fromValue(statusCode).toString(),
+                text = statusText,
                 style = MaterialTheme.typography.displaySmall,
                 color = statusColor(statusCode),
             )
@@ -459,66 +508,46 @@ private fun HeroStatsSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(
+            StatColumn(label = "LATENCY", value = latency, modifier = Modifier.weight(1f))
+            StatColumn(
+                label = "SIZE",
+                value = responseSize,
+                caption = requestSize?.let { "$it up" },
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    text = "LATENCY",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = latencyMs.toString(),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Spacer(modifier = Modifier.width(MaterialTheme.dimens.margin.xs))
-                    Text(
-                        text = "ms",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+                alignment = Alignment.CenterHorizontally,
+            )
+            StatColumn(
+                label = "FORMAT",
+                value = detectFormatFromContentType(format).contentSubtype.uppercase(),
+                modifier = Modifier.weight(1f),
+                alignment = Alignment.End,
+            )
+        }
+    }
+}
 
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = "SIZE",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
-                Text(
-                    text = formatBytes(responseSize),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Text(
-                    text = "(${formatBytes(requestSize)} up)",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.End,
-            ) {
-                Text(
-                    text = "FORMAT",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
-                Text(
-                    text = detectFormatFromContentType(format).contentSubtype,
-                    style = MaterialTheme.typography.titleLarge,
-                    textAlign = TextAlign.End,
-                )
-            }
+@Composable
+private fun StatColumn(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    caption: String? = null,
+    alignment: Alignment.Horizontal = Alignment.Start,
+) {
+    Column(modifier = modifier, horizontalAlignment = alignment) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
+        Text(text = value, style = MaterialTheme.typography.titleLarge)
+        if (caption != null) {
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -538,8 +567,16 @@ private fun InfoRowsSection(trace: TrafficEntry) {
             value = trace.host,
         )
 
+        if (trace.status == TrafficEntry.STATUS_NO_RESPONSE) {
+            InfoRow(
+                icon = Icons.AlertTriangle,
+                label = "FAILURE",
+                value = trace.message?.takeIf { it.isNotBlank() } ?: "No response",
+            )
+        }
+
         InfoRow(
-            icon = Icons.RefreshCw,
+            icon = Icons.Link,
             label = "SCHEME",
             value = trace.scheme?.uppercase() ?: "HTTPS",
         )
@@ -601,9 +638,10 @@ private fun SectionHeader(
 
 @Composable
 private fun ResponseMetadata(
-    statusCode: Int,
+    statusCode: Int?,
+    statusText: String,
     format: ContentType,
-    sizeBytes: Long,
+    size: String,
 ) {
     Row(
         modifier = Modifier
@@ -626,7 +664,7 @@ private fun ResponseMetadata(
                     ),
             ) {
                 Text(
-                    text = HttpStatusCode.fromValue(statusCode).toString(),
+                    text = statusText,
                     style = MaterialTheme.typography.labelSmall,
                     color = statusColor(statusCode),
                     maxLines = 1,
@@ -634,72 +672,37 @@ private fun ResponseMetadata(
                 )
             }
 
-            Text(
-                text = format.contentSubtype.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (format != ContentType.Any) {
+                Text(
+                    text = format.contentSubtype.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         Text(
-            text = formatBytes(sizeBytes),
+            text = size,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-/** Scroll room so the floating toolbar never obscures a tab's last row (~64dp pill + 16dp offset). */
-private val ToolbarClearance = 96.dp
-
 /** Status-class colour: the status is the one number every open of this screen is looking for. */
 @Composable
-private fun statusColor(statusCode: Int): Color = when (statusCode) {
+private fun statusColor(statusCode: Int?): Color = when (statusCode) {
+    null -> MaterialTheme.colorScheme.onSurfaceVariant
     in 200..299 -> MaterialTheme.alohomoraColors.success
     in 300..399 -> MaterialTheme.alohomoraColors.info
-    in 400..499 -> MaterialTheme.alohomoraColors.warning
-    in 500..599 -> MaterialTheme.colorScheme.error
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
+    // Matches the list, which marks every isFailed() row (4xx included) in the error colour.
+    else -> MaterialTheme.colorScheme.error
 }
 
 /** The 12% tint recipe `successContainer`/`warningContainer` use, applied per status class. */
 @Composable
-private fun statusContainerColor(statusCode: Int): Color =
+private fun statusContainerColor(statusCode: Int?): Color =
     statusColor(statusCode).copy(alpha = 0.12f)
-
-/**
- * Formats bytes to human-readable format (B, KB, MB, GB)
- */
-private fun formatBytes(bytes: Long): String {
-    if (bytes < 0) return "0 B"
-    if (bytes == 0L) return "0 B"
-
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    val unitIndex = (log10(bytes.toDouble()) / log10(1024.0)).toInt()
-        .coerceAtMost(units.size - 1)
-
-    val value = bytes / 1024.0.pow(unitIndex)
-
-    return when {
-        unitIndex == 0 -> "$bytes ${units[unitIndex]}"
-        value >= 100 -> "${value.toInt()} ${units[unitIndex]}"
-        value >= 10 -> "${round(value * 10) / 10} ${units[unitIndex]}"
-        else -> "${round(value * 100) / 100} ${units[unitIndex]}"
-    }
-}
-
-/**
- * Formats headers map into a list of formatted key-value strings
- */
-private fun formatHeaders(headers: Map<String, List<String>>?): List<String> {
-    if (headers == null) return emptyList()
-
-    return headers.flatMap { (key, values) ->
-        values.map { value ->
-            "$key: $value"
-        }
-    }
-}
 
 /**
  * Detects content format from Content-Type header
@@ -744,23 +747,18 @@ private fun HeroStatsSectionPreview() {
             Column(modifier = Modifier.padding(MaterialTheme.dimens.margin.lg)) {
                 HeroStatsSection(
                     statusCode = 200,
-                    latencyMs = 142,
-                    responseSize = 4096,
-                    requestSize = 256,
+                    statusText = "200 OK",
+                    latency = "142 ms",
+                    responseSize = "4 KB",
+                    requestSize = "256 B",
                     format = "application/json",
                 )
                 HeroStatsSection(
-                    statusCode = 404,
-                    latencyMs = 89,
-                    responseSize = 512,
-                    requestSize = 128,
-                    format = "application/json",
-                )
-                HeroStatsSection(
-                    statusCode = 503,
-                    latencyMs = 30_042,
-                    responseSize = 0,
-                    requestSize = 256,
+                    statusCode = -1,
+                    statusText = "No response",
+                    latency = "30 s",
+                    responseSize = "—",
+                    requestSize = "256 B",
                     format = "*",
                 )
             }

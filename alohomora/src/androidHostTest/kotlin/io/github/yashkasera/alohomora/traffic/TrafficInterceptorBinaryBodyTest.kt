@@ -47,13 +47,13 @@ class TrafficInterceptorBinaryBodyTest {
         override fun getById(id: String): Flow<TrafficEntry?> = emptyFlow()
         override suspend fun clearAll() = Unit
         override suspend fun delete(entity: TrafficEntry) = Unit
-        override fun list(query: String?, method: String?, page: Int, pageSize: Int) =
+        override fun list(query: String?, method: String?, failedOnly: Boolean, page: Int, pageSize: Int) =
             emptyFlow<List<TrafficEntry>>()
         override fun observeReplayOf(sourceId: String): Flow<TrafficEntry?> = emptyFlow()
         override suspend fun getLatest(limit: Int): List<TrafficEntry> = emptyList()
         override fun observeLatest(limit: Int): Flow<List<TrafficEntry>> = emptyFlow()
         override fun count(): Flow<Long> = emptyFlow()
-        override fun countMatching(query: String, method: String): Flow<Long> = emptyFlow()
+        override fun countMatching(query: String, method: String, failedOnly: Boolean): Flow<Long> = emptyFlow()
         override suspend fun markAsViewed(id: String) = Unit
         override fun observeUnviewedFailed(limit: Int): Flow<List<TrafficEntry>> = emptyFlow()
         override suspend fun insertIfAbsent(item: TrafficEntry): Long {

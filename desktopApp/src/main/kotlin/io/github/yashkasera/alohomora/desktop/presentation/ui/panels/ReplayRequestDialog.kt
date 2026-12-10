@@ -1,5 +1,10 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import androidx.compose.foundation.layout.Box
+import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,6 +85,7 @@ fun ReplayRequestSideSheet(
     visible: Boolean,
     initial: ReplayRequest,
     inFlight: Boolean,
+    droppedHeaders: List<String> = emptyList(),
     error: String?,
     onDismiss: () -> Unit,
     onSend: (ReplayRequest) -> Unit,
@@ -182,11 +188,12 @@ fun ReplayRequestSideSheet(
                         enabled = !inFlight,
                         modifier = Modifier.width(120.dp),
                     )
+                    // Wraps: a single line scrolled to the end and hid the scheme and host.
                     AlohomoraTextField(
                         value = url,
                         onValueChange = { url = it },
                         label = "URL",
-                        singleLine = true,
+                        singleLine = false,
                         enabled = !inFlight,
                         modifier = Modifier.weight(1f),
                     )
@@ -203,11 +210,20 @@ fun ReplayRequestSideSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            "Headers",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Headers",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (headerRows.isNotEmpty()) {
+                                AlohomoraChip(label = headerRows.size.toString(), uppercase = false)
+                            }
+                        }
                         if (headerMode == HeaderMode.ROWS) {
                             AlohomoraIconButton(
                                 onClick = { headerRows.add(ReplayHeaderRow(allocKey(), "", "", true)) },
@@ -220,6 +236,14 @@ fun ReplayRequestSideSheet(
                                 )
                             }
                         }
+                    }
+
+                    if (droppedHeaders.isNotEmpty()) {
+                        Text(
+                            "Not carried over: ${droppedHeaders.joinToString()}. The app's own client adds these when it sends.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
 
                     if (carriesBoundary) {
@@ -248,12 +272,13 @@ fun ReplayRequestSideSheet(
                     }
 
                     when (headerMode) {
-                        HeaderMode.ROWS -> {
+                        HeaderMode.ROWS -> Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            val rowsScroll = rememberScrollState()
                             Column(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState()),
+                                    .fillMaxSize()
+                                    .verticalScroll(rowsScroll)
+                                    .padding(end = MaterialTheme.dimens.margin.md),
                                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
                             ) {
                                 if (headerRows.isEmpty()) {
@@ -276,6 +301,11 @@ fun ReplayRequestSideSheet(
                                     )
                                 }
                             }
+                            // Rows past the fold were invisible: nothing showed the region scrolled.
+                            VerticalScrollbar(
+                                adapter = rememberScrollbarAdapter(rowsScroll),
+                                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                            )
                         }
 
                         HeaderMode.RAW -> {
@@ -298,9 +328,10 @@ fun ReplayRequestSideSheet(
                     }
                 }
 
-                // Body — gets the larger share and always stays visible.
+                // Even split: the body scrolls inside its own editor, while header rows past the
+                // fold were the part people missed.
                 Column(
-                    modifier = Modifier.weight(1.6f),
+                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
                 ) {
                     Text(

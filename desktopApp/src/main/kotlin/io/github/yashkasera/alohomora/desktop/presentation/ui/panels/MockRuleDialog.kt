@@ -171,7 +171,10 @@ fun MockRulesSideSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = MaterialTheme.dimens.margin.sm),
+                        .padding(
+                            horizontal = MaterialTheme.dimens.margin.xl,
+                            vertical = MaterialTheme.dimens.margin.sm,
+                        ),
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

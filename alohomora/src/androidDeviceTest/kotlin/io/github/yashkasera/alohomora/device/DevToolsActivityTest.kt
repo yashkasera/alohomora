@@ -19,6 +19,7 @@ import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags.Overview
 import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags.TrafficDetails
 import org.junit.Rule
 import org.junit.Test
+import kotlin.test.assertNull
 
 /**
  * The real [DevToolsActivity], and the only `ActivityScenario` user in this source set.
@@ -53,6 +54,18 @@ class DevToolsActivityTest {
         try {
             compose.waitForIdle()
             compose.onNodeWithTag(Overview.GRID).assertIsDisplayed()
+        } finally {
+            scenario.close()
+        }
+    }
+
+    @Test
+    fun theConsoleHasNoActionBarWhateverTheHostTheme() {
+        // This test APK declares no theme, so without the console's own one the activity inherits
+        // a platform default with an action bar: the toolbar a host app's theme put above it.
+        val scenario = ActivityScenario.launch(DevToolsActivity::class.java)
+        try {
+            scenario.onActivity { activity -> assertNull(activity.actionBar) }
         } finally {
             scenario.close()
         }

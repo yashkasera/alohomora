@@ -24,7 +24,7 @@ internal data class EventsState(
     /** Every event matching the search, loaded or not — what the subtitle reports. */
     val totalCount: Long = 0,
     val searchQuery: String = "",
-    val showProperties: Boolean = true,
+    val showProperties: Boolean = false,
     val selectedEvent: Event? = null,
     val showSlackSheet: Boolean = false,
     val showClearConfirmation: Boolean = false,
@@ -36,7 +36,8 @@ internal class EventsViewModel(
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
-    private val showProperties = MutableStateFlow(true)
+    // Collapsed by default: expanded, three events filled a phone screen.
+    private val showProperties = MutableStateFlow(false)
     private val selectedEvent = MutableStateFlow<Event?>(null)
     private val showSlackSheet = MutableStateFlow(false)
     private val showClearConfirmation = MutableStateFlow(false)

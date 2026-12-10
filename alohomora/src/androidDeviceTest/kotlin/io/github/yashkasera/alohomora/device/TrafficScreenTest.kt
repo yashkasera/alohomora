@@ -97,6 +97,22 @@ class TrafficScreenTest {
     }
 
     @Test
+    fun failedFilterKeepsOnlyErrorResponses() {
+        console.seedTraffic(
+            traffic(id = "ok", status = 200, index = 0),
+            traffic(id = "server-error", status = 503, index = 1),
+        )
+
+        compose.launchConsole(Routes.Traffic)
+        compose.onNodeWithTag(Traffic.FAILED_FILTER).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(Traffic.item("server-error")).assertIsDisplayed()
+        compose.onNodeWithTag(Traffic.item("ok")).assertDoesNotExist()
+        compose.onNodeWithTag(Chrome.TOP_BAR_SUBTITLE).assertTextContains("1 REQUEST")
+    }
+
+    @Test
     fun tappingTheSelectedMethodFilterClearsIt() {
         console.seedTraffic(
             traffic(id = "get-one", method = "GET", index = 0),

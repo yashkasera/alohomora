@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.traces.list
 
+import io.github.yashkasera.alohomora.common.countLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +66,7 @@ internal fun TracesScreen(
         topBar = {
             AlohomoraTopBar(
                 title = "Traces",
-                subtitle = if (state.traces.isEmpty()) null else "${state.traces.size} TRACES",
+                subtitle = if (state.traces.isEmpty()) null else countLabel(state.traces.size, "trace").uppercase(),
                 navigationIcon = {
                     AlohomoraIconButton(
                         onClick = onBackClick,

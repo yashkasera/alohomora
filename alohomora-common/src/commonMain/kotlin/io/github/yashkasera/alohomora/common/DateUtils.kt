@@ -127,3 +127,8 @@ object DateUtils {
             Format.READABLE_DATE_TIME -> "Unknown date"
         }
 }
+
+// Whole numbers between 2000 and 2100 in epoch millis; seconds are skipped because that range
+// collides with ordinary ids and counters.
+fun epochMillisOrNull(value: String): Long? =
+    value.trim().toLongOrNull()?.takeIf { it in 946_684_800_000L..4_102_444_800_000L }

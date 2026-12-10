@@ -359,17 +359,18 @@ private fun calculateColumnWidths(
     columns: List<TableColumn>,
     rows: List<Map<String, String?>>,
 ): List<Int> {
+    // A floor of 80 made a one-digit id column as wide as a word; the header now sets the minimum.
     val baseWidths = columns.map { column ->
         val nameWidth = column.name.length * 8 + 24
         val typeWidth = column.type.length * 7 + 24
-        maxOf(nameWidth, typeWidth, 80)
+        maxOf(nameWidth, typeWidth, 56)
     }
 
     val dataWidths = columns.map { column ->
         var maxDataWidth = 0
         rows.forEach { row ->
             val value = row[column.name] ?: ""
-            val estimatedWidth = (value.length * 7).coerceAtMost(256) + 24
+            val estimatedWidth = (value.length * 7).coerceAtMost(296) + 24
             maxDataWidth = maxOf(maxDataWidth, estimatedWidth)
         }
         maxDataWidth
@@ -377,7 +378,7 @@ private fun calculateColumnWidths(
 
     return baseWidths.mapIndexed { index, baseWidth ->
         val dataWidth = dataWidths[index]
-        maxOf(baseWidth, dataWidth).coerceIn(60, 280)
+        maxOf(baseWidth, dataWidth).coerceIn(56, 320)
     }
 }
 

@@ -18,6 +18,7 @@
       android:launchMode="singleTask"
       android:taskAffinity="io.github.yashkasera.alohomora.DevToolsActivity"
       android:name=".DevToolsActivity"
+      android:theme="@style/Theme.Alohomora.Console"
       android:excludeFromRecents="false"
       android:windowSoftInputMode="adjustPan">
       <intent-filter>

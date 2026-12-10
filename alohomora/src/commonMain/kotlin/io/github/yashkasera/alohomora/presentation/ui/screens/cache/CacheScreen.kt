@@ -1,5 +1,9 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.cache
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import io.github.yashkasera.alohomora.common.countLabel
+import io.github.yashkasera.alohomora.common.DateUtils
+import io.github.yashkasera.alohomora.common.epochMillisOrNull
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,7 +73,7 @@ internal fun CacheScreen(
         topBar = {
             AlohomoraTopBar(
                 title = "Cache",
-                subtitle = "key-value store",
+                subtitle = "KEY-VALUE STORE",
                 navigationIcon = {
                     AlohomoraIconButton(
                         onClick = onBackClick,
@@ -92,7 +96,10 @@ internal fun CacheScreen(
         bottomBar = {
             CacheFooter(
                 modifier = Modifier
-                    .padding(MaterialTheme.dimens.margin.lg)
+                    .padding(
+                        horizontal = MaterialTheme.dimens.margin.lg,
+                        vertical = MaterialTheme.dimens.margin.sm,
+                    )
                     .testTag(AlohomoraTestTags.Cache.FOOTER),
                 totalEntries = state.totalEntries,
                 filteredCount = state.filteredCount,
@@ -216,6 +223,16 @@ private fun PreferenceItem(
                     AlohomoraChip(label = entry.type.displayLabel())
                 }
 
+                entry.storeName?.let { store ->
+                    Text(
+                        text = store,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
 
                 val valueColor = when (entry.type) {
@@ -236,6 +253,17 @@ private fun PreferenceItem(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // A caption, never a replacement: the raw value is what gets edited.
+                val asDate = remember(entry.value) {
+                    if (entry.isEncrypted) null else epochMillisOrNull(entry.value)
+                }
+                asDate?.let { millis ->
+                    Text(
+                        text = DateUtils.format(millis, DateUtils.Format.ISO_DATE_TIME),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -251,29 +279,27 @@ private fun CacheFooter(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                horizontal = MaterialTheme.dimens.margin.md,
+                vertical = MaterialTheme.dimens.margin.xs,
+            )
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .then(modifier),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(
-                text = "TOTAL ENTRIES",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val entriesText = if (filteredCount != totalEntries) {
-                "$filteredCount of $totalEntries keys ($totalSize)"
-            } else {
-                "$totalEntries keys ($totalSize)"
-            }
-            Text(
-                text = entriesText,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+        val entriesText = if (filteredCount != totalEntries) {
+            "$filteredCount of ${countLabel(totalEntries, "key")} ($totalSize)"
+        } else {
+            "${countLabel(totalEntries, "key")} ($totalSize)"
         }
+        Text(
+            text = entriesText,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

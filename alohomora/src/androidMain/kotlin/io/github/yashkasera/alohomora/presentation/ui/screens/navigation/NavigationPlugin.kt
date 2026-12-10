@@ -9,6 +9,8 @@ internal object NavigationPlugin : CustomScreenPlugin, InternalPlugin {
         get() = "alohomora_navigation_plugin"
     override val title: String
         get() = "Navigation Logs"
+    override val description: String
+        get() = "SCREEN HISTORY"
 
     @Composable
     override fun Content() {

@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.overview
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -151,7 +153,8 @@ internal val builtInModules = listOf(
     ),
     OverviewModule(
         title = "Feature Flags",
-        subtitle = "FLAGS & CONFIG",
+        // Not "config": Config is the build-metadata module right beside this card.
+        subtitle = "RUNTIME TOGGLES",
         iconBg = MaterialShapes.Bun,
         icon = Icons.ToggleLeft,
         isInverse = false,
@@ -208,7 +211,7 @@ internal fun OverviewScreen(
                 .padding(it)
                 .fillMaxSize()
                 .testTag(AlohomoraTestTags.Overview.GRID),
-            columns = GridCells.Fixed(2),
+            columns = ModuleGridCells,
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
             contentPadding = PaddingValues(MaterialTheme.dimens.margin.xl),
@@ -299,6 +302,20 @@ internal fun OverviewScreen(
         }
     }
 }
+
+// Adaptive, but never fewer than two: plain Adaptive fell to one column on a 320dp phone, and a
+// fixed two stretched each card across half a landscape screen.
+private object ModuleGridCells : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val minCell = ModuleCardMinWidth.roundToPx()
+        val count = maxOf(2, (availableSize + spacing) / (minCell + spacing))
+        val usable = availableSize - spacing * (count - 1)
+        val base = usable / count
+        return List(count) { index -> if (index < usable % count) base + 1 else base }
+    }
+}
+
+private val ModuleCardMinWidth = 160.dp
 
 @Composable
 private fun SectionHeader(text: String) {

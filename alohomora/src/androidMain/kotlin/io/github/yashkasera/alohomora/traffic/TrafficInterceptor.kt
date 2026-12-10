@@ -114,6 +114,7 @@ class TrafficInterceptor(
         if (trace == null) return response
 
         runCatching {
+            var capturedBytes: Long? = null
             // Images, protobuf and the like are not read at all. Decoded as text they were corrupted
             // and, once JSON-escaped, inflated enough to push a snapshot past the frame cap.
             val contentType = response.body.contentType()?.toString()
@@ -133,13 +134,15 @@ class TrafficInterceptor(
                 val text = CapturedBody.decodeText(peeked, MAX_BODY_BYTES.toInt())
                 trace.responseBodyTruncated = text != null && peeked.size > MAX_BODY_BYTES
                 trace.responseBody = text ?: TrafficEntry.UNABLE_PARSE_MESSAGE
+                if (peeked.size <= MAX_BODY_BYTES) capturedBytes = peeked.size.toLong()
             }
             trace.status = response.code
             trace.message = response.message
             trace.duration = response.receivedResponseAtMillis - response.sentRequestAtMillis
             trace.responseHeaders = HeaderRedaction.redact(response.headers.toMultimap())
             trace.responseContentType = response.body.contentType()?.toString()
-            trace.responseSize = response.body.contentLength()
+            // -1 for every gzipped or chunked response, which is most of them; the bytes just read are exact.
+            trace.responseSize = response.body.contentLength().takeIf { it >= 0 } ?: capturedBytes
             collector.onResponseReceived(trace)
         }.onFailure { it.logCaptureFailure("response") }
 
