@@ -18,6 +18,8 @@ interface AdbDataSource {
     suspend fun listMdnsServices(): AdbCommandResult
     suspend fun restartServer(): AdbCommandResult
     suspend fun runCommand(deviceId: String?, args: List<String>): AdbCommandResult
+    suspend fun runCommand(deviceId: String?, args: List<String>, timeoutSeconds: Long): AdbCommandResult =
+        runCommand(deviceId, args)
 
     /** Starts a long-running command (e.g. screenrecord) without awaiting it. */
     suspend fun runDetached(deviceId: String?, args: List<String>): String?

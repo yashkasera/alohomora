@@ -65,10 +65,17 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
 class DesktopAppComposition(
-    sharedDevicesViewModel: DevicesViewModel? = null,
+    sharedAdbRepository: io.github.yashkasera.alohomora.desktop.domain.repository.AdbRepository? = null,
     sharedConfigRepoManager: io.github.yashkasera.alohomora.desktop.data.config.ConfigRepoManager? = null,
 ) {
     val devicesViewModel: DevicesViewModel
+
+    /**
+     * Shared by every window, because it owns the adb forwards that keep two devices off one host
+     * port. The view model over it is per window: sharing that too sent one window's snackbars,
+     * dashboard and developer options to every other.
+     */
+    val adbRepository: io.github.yashkasera.alohomora.desktop.domain.repository.AdbRepository
     val devToolsViewModel: DevToolsViewModel
     val logcatViewModel: LogcatViewModel
     val databaseViewModel: DatabaseViewModel
@@ -107,8 +114,6 @@ class DesktopAppComposition(
 
     private val slackHttpClientRef: HttpClient
 
-    /** True when [devicesViewModel] is owned by another composition and must not be closed. */
-    private val ownsDevicesViewModel: Boolean = sharedDevicesViewModel == null
 
     init {
         val eventStore = EventStore()
@@ -140,10 +145,8 @@ class DesktopAppComposition(
 
         this.devToolsRepository = devToolsRepository
 
-        // Built only when this composition actually owns the DevicesViewModel. Previously
-        // AdbRepositoryImpl (and its CoroutineScope) plus six use cases were constructed
-        // unconditionally and then thrown away whenever a shared view model was supplied.
-        val adbRepository = if (ownsDevicesViewModel) AdbRepositoryImpl() else null
+        val adbRepository = sharedAdbRepository ?: AdbRepositoryImpl()
+        this.adbRepository = adbRepository
         val logcatRepository = LogcatRepositoryImpl()
         val databaseRepository =
             DatabaseRepositoryImpl(
@@ -180,19 +183,15 @@ class DesktopAppComposition(
         slackHttpClientRef = slackHttpClient
         val slackShareService = SlackShareService(slackHttpClient)
 
-        devicesViewModel = if (adbRepository == null) {
-            requireNotNull(sharedDevicesViewModel)
-        } else {
-            DevicesViewModel(
-                repository = adbRepository,
-                refreshDevicesUseCase = RefreshDevicesUseCase(adbRepository),
-                selectDeviceUseCase = SelectDeviceUseCase(adbRepository),
-                deactivateDeviceUseCase = DeactivateDeviceUseCase(adbRepository),
-                runAdbCommandUseCase = RunAdbCommandUseCase(adbRepository),
-                installApkUseCase = InstallApkUseCase(adbRepository),
-                uninstallPackageUseCase = UninstallPackageUseCase(adbRepository),
-            )
-        }
+        devicesViewModel = DevicesViewModel(
+            repository = adbRepository,
+            refreshDevicesUseCase = RefreshDevicesUseCase(adbRepository),
+            selectDeviceUseCase = SelectDeviceUseCase(adbRepository),
+            deactivateDeviceUseCase = DeactivateDeviceUseCase(adbRepository),
+            runAdbCommandUseCase = RunAdbCommandUseCase(adbRepository),
+            installApkUseCase = InstallApkUseCase(adbRepository),
+            uninstallPackageUseCase = UninstallPackageUseCase(adbRepository),
+        )
 
         devToolsViewModel = DevToolsViewModel(
             repository = devToolsRepository,
@@ -276,24 +275,29 @@ class DesktopAppComposition(
      * alive for the life of the process.
      */
     fun close() {
-        devToolsViewModel.close()
-        logcatViewModel.close()
-        databaseViewModel.close()
-        cacheViewModel.close()
-        featureFlagsViewModel.close()
-        pluginDataViewModel.close()
-        tracesViewModel.close()
-        eventsViewModel.close()
-        trafficViewModel.close()
-        networkRulesViewModel.close()
-        journeyViewModel.close()
-        deepLinkCatalogViewModel.close()
-        deepLinkCatalogSync.close()
-        configRepoViewModel.close()
-        if (ownsConfigRepoManager) configRepoManager.shutdown()
-        devToolsRepository.close()
-        // Only if we built it — a shared view model outlives this window.
-        if (ownsDevicesViewModel) devicesViewModel.close()
-        slackHttpClientRef.close()
+        // Each step isolated: one throwing (the mock-set save does I/O) used to skip the rest, leaving
+        // the device socket and the Slack client open.
+        listOf<() -> Unit>(
+            devToolsViewModel::close,
+            logcatViewModel::close,
+            databaseViewModel::close,
+            cacheViewModel::close,
+            featureFlagsViewModel::close,
+            pluginDataViewModel::close,
+            tracesViewModel::close,
+            eventsViewModel::close,
+            trafficViewModel::close,
+            networkRulesViewModel::close,
+            journeyViewModel::close,
+            deepLinkCatalogViewModel::close,
+            deepLinkCatalogSync::close,
+            configRepoViewModel::close,
+            { if (ownsConfigRepoManager) configRepoManager.shutdown() },
+            devToolsRepository::close,
+            devicesViewModel::close,
+            slackHttpClientRef::close,
+        ).forEach { step ->
+            runCatching(step).onFailure { println("[Alohomora] Window teardown step failed: $it") }
+        }
     }
 }

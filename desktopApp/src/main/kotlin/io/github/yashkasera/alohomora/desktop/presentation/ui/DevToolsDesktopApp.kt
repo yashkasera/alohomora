@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui
 
+import androidx.compose.runtime.DisposableEffect
 import io.github.yashkasera.alohomora.desktop.data.local.DeepLinkEntry
 import io.github.yashkasera.alohomora.common.deeplink.deepLinkOriginLabel
 import io.github.yashkasera.alohomora.desktop.domain.model.DeepLinkRoute
@@ -196,8 +197,12 @@ fun DevToolsDesktopApp(
         }
     }
 
-    LaunchedEffect(selectedDeviceId, buildInfo?.packageName) {
-        devicesViewModel.startDashboardPolling(selectedDeviceId, buildInfo?.packageName)
+    // Stopped on dispose: nothing else did, so after the last window closed adb kept polling the
+    // device every 3 s for the life of the process.
+    val dashboardOwner = remember { Any() }
+    DisposableEffect(selectedDeviceId, buildInfo?.packageName) {
+        devicesViewModel.startDashboardPolling(dashboardOwner, selectedDeviceId, buildInfo?.packageName)
+        onDispose { devicesViewModel.stopDashboardPolling(dashboardOwner) }
     }
 
 

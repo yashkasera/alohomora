@@ -1,5 +1,9 @@
 package io.github.yashkasera.alohomora.desktop.app
 
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -180,10 +184,22 @@ fun main() {
         }
 
         LaunchedEffect(mcpEnabled, mcpPort) {
-            if (mcpEnabled) mcpServer.start(mcpPort) else mcpServer.stop()
+            // Off the UI thread: stop() waits up to its grace period and start() binds a socket.
+            withContext(Dispatchers.IO) { if (mcpEnabled) mcpServer.start(mcpPort) else mcpServer.stop() }
         }
         DisposableEffect(Unit) {
             onDispose { mcpServer.stop() }
+        }
+        // Applied once typing settles: each keystroke used to write prefs, swap the adb binary and
+        // spawn a device refresh against a half-typed path.
+        var appliedAdbPath by remember { mutableStateOf(adbPath) }
+        LaunchedEffect(adbPath) {
+            if (adbPath == appliedAdbPath) return@LaunchedEffect
+            delay(500.milliseconds)
+            appliedAdbPath = adbPath
+            DesktopAdbPrefs.savePath(adbPath)
+            AdbLocator.configure(adbPath.ifBlank { null })
+            sharedComposition.devicesViewModel.refreshDevices()
         }
 
         val appOverlays: @Composable () -> Unit = {
@@ -218,12 +234,7 @@ fun main() {
                     },
                     adbPath = adbPath,
                     adbResolvedPath = adbResolvedPath,
-                    onAdbPathChange = { path ->
-                        adbPath = path
-                        DesktopAdbPrefs.savePath(path)
-                        AdbLocator.configure(path.ifBlank { null })
-                        sharedComposition.devicesViewModel.refreshDevices()
-                    },
+                    onAdbPathChange = { path -> adbPath = path },
                     onClearTrustTokens = { DesktopTrustPrefs.clearAll() },
                     onClearMutedEvents = { DesktopEventPrefs.clearAll() },
                     onResetPreferences = {

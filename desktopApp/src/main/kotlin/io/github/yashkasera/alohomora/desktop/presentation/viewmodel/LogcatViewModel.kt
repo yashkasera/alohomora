@@ -1,5 +1,8 @@
 package io.github.yashkasera.alohomora.desktop.presentation.viewmodel
 
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import io.github.yashkasera.alohomora.desktop.domain.model.LogEntry
 import io.github.yashkasera.alohomora.desktop.domain.model.LogLevel
 import io.github.yashkasera.alohomora.desktop.domain.repository.LogcatRepository
@@ -110,8 +113,20 @@ class LogcatViewModel(
         _running.value = true
         logcatJob = scope.launch {
             try {
-                startLogcatUseCase(deviceId).collect { entry ->
-                    repository.append(entry)
+                // Batched: one append per line copied the 5000-entry list and re-ran every filter per
+                // line, which pinned a core on a chatty device.
+                val pending = Channel<LogEntry>(Channel.UNLIMITED)
+                val flusher = launch {
+                    while (true) {
+                        delay(LOGCAT_FLUSH_MILLIS.milliseconds)
+                        repository.appendAll(pending.drain())
+                    }
+                }
+                try {
+                    startLogcatUseCase(deviceId).collect { pending.trySend(it) }
+                } finally {
+                    flusher.cancel()
+                    repository.appendAll(pending.drain())
                 }
             } catch (e: Exception) {
                 _error.value = e.message ?: "Failed to start logcat"
@@ -201,3 +216,8 @@ class LogcatViewModel(
         scope.cancel()
     }
 }
+
+private const val LOGCAT_FLUSH_MILLIS = 150L
+
+private fun Channel<LogEntry>.drain(): List<LogEntry> =
+    generateSequence { tryReceive().getOrNull() }.toList()

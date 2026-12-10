@@ -9,5 +9,6 @@ interface LogcatRepository {
 
     fun streamEntries(deviceId: String): Flow<LogEntry>
     fun append(entry: LogEntry)
+    fun appendAll(entries: List<LogEntry>) = entries.forEach(::append)
     fun clear()
 }

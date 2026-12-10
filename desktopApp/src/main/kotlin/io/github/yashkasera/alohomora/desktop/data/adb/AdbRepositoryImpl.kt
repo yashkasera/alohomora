@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.data.adb
 
+import java.util.concurrent.atomic.AtomicBoolean
 import io.github.yashkasera.alohomora.desktop.data.ios.IosDeviceDataSource
 import io.github.yashkasera.alohomora.desktop.domain.model.CommandResult
 import io.github.yashkasera.alohomora.desktop.domain.model.Device
@@ -63,24 +64,37 @@ class AdbRepositoryImpl(
      */
     private val forwards = mutableMapOf<String, Int>()
 
+    // Every window polls every 3 s; against a wedged adb server (30 s timeout) unguarded calls piled
+    // up and landed out of order, so the device list flickered.
+    private val refreshing = AtomicBoolean(false)
+
     override fun refreshDevices() {
+        if (!refreshing.compareAndSet(false, true)) return
         scope.launch {
-            // Android and iOS are collected independently so one failing toolchain does not
-            // hide the other's devices — a Mac without the Android SDK should still list
-            // iPhones, and a machine with no Xcode should still list Android devices.
-            val android = runCatching { dataSource.listDevices().map { it.toDomain() } }
-            val ios = runCatching { iosDataSource?.listDevices().orEmpty() }
-
-            _devices.value = android.getOrDefault(emptyList()) + ios.getOrDefault(emptyList())
-
-            _error.value = when {
-                android.isFailure && ios.isFailure ->
-                    android.exceptionOrNull()?.message ?: "Failed to list devices"
-                // Only surface a partial failure when the other side found nothing, otherwise
-                // a missing SDK would nag on every 3-second poll.
-                android.isFailure && _devices.value.isEmpty() -> android.exceptionOrNull()?.message
-                else -> null
+            try {
+                collectDevices()
+            } finally {
+                refreshing.set(false)
             }
+        }
+    }
+
+    private suspend fun collectDevices() {
+        // Android and iOS are collected independently so one failing toolchain does not
+        // hide the other's devices — a Mac without the Android SDK should still list
+        // iPhones, and a machine with no Xcode should still list Android devices.
+        val android = runCatching { dataSource.listDevices().map { it.toDomain() } }
+        val ios = runCatching { iosDataSource?.listDevices().orEmpty() }
+
+        _devices.value = android.getOrDefault(emptyList()) + ios.getOrDefault(emptyList())
+
+        _error.value = when {
+            android.isFailure && ios.isFailure ->
+                android.exceptionOrNull()?.message ?: "Failed to list devices"
+            // Only surface a partial failure when the other side found nothing, otherwise
+            // a missing SDK would nag on every 3-second poll.
+            android.isFailure && _devices.value.isEmpty() -> android.exceptionOrNull()?.message
+            else -> null
         }
     }
 
@@ -268,6 +282,16 @@ class AdbRepositoryImpl(
         return result
     }
 
+    override suspend fun runCommandBlocking(
+        deviceId: String?,
+        args: List<String>,
+        timeoutSeconds: Long,
+    ): CommandResult {
+        val result = dataSource.runCommand(deviceId, args, timeoutSeconds).toDomain()
+        _lastCommandResult.value = result
+        return result
+    }
+
     override fun runCommand(deviceId: String?, rawCommand: String) {
         scope.launch {
             val args = rawCommand.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
@@ -286,7 +310,7 @@ class AdbRepositoryImpl(
     override fun installApk(deviceId: String?, apkPath: String) {
         if (apkPath.isBlank()) return
         scope.launch {
-            val result = dataSource.runCommand(deviceId, listOf("install", "-r", apkPath))
+            val result = dataSource.runCommand(deviceId, listOf("install", "-r", apkPath), LONG_ADB_TIMEOUT_SECONDS)
             _lastCommandResult.value = result.toDomain()
             if (result.exitCode != 0) {
                 _error.value = result.stderr.ifBlank { "Install failed" }
@@ -309,3 +333,7 @@ class AdbRepositoryImpl(
         }
     }
 }
+
+// A bugreport takes one to three minutes and a large APK over Wi-Fi adb can too; the default 30 s
+// killed both partway and the caller still reported success.
+internal const val LONG_ADB_TIMEOUT_SECONDS = 300L

@@ -110,7 +110,11 @@ object ProcessRunner {
                         while (true) {
                             val read = reader.read(buffer)
                             if (read < 0) break
-                            synchronized(sb) { sb.appendRange(buffer, 0, read) }
+                            // Keep draining past the cap so the child never blocks on a full pipe.
+                            synchronized(sb) {
+                                val room = MAX_CAPTURED_CHARS - sb.length
+                                if (room > 0) sb.appendRange(buffer, 0, minOf(read, room))
+                            }
                         }
                     }
                 }
@@ -128,6 +132,9 @@ object ProcessRunner {
 
         private companion object {
             const val JOIN_TIMEOUT_MILLIS = 2_000L
+
+            // `logcat` typed into the shell box streamed 30 s of output into one string held in UI state.
+            const val MAX_CAPTURED_CHARS = 4 * 1024 * 1024
         }
     }
 }

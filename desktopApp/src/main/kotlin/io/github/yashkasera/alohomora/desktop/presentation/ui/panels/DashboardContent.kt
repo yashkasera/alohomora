@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,7 +100,8 @@ fun DashboardContent(
     val buildInfo by devToolsViewModel.buildInfo.collectAsState()
     val events by devToolsViewModel.events.collectAsState()
     val traffic by devToolsViewModel.traffic.collectAsState()
-    val dashboard by devicesViewModel.dashboardState.collectAsState()
+    val dashboardFlow = remember(selectedDevice?.id) { devicesViewModel.dashboardState(selectedDevice?.id) }
+    val dashboard by dashboardFlow.collectAsState(DashboardUiState())
     val scrollState = rememberScrollState()
 
     Scaffold(
@@ -131,7 +133,7 @@ fun DashboardContent(
                         // does not communicate that something is currently running.
                         if (isRecording) {
                             AlohomoraFilledButton(
-                                text = "Stop Recording",
+                                text = "Stop recording",
                                 onClick = onRecordScreen,
                                 size = AlohomoraButtonSize.SMALL,
                                 containerColor = MaterialTheme.colorScheme.error,
@@ -146,7 +148,7 @@ fun DashboardContent(
                             )
                         }
                         AlohomoraOutlinedButton(
-                            text = "Deep Link",
+                            text = "Deep link",
                             onClick = onOpenDeepLinkBuilder,
                             size = AlohomoraButtonSize.SMALL,
                             leadingIcon = {
@@ -182,7 +184,7 @@ fun DashboardContent(
 
                 val eventsCard: @Composable (Modifier) -> Unit = { modifier ->
                     DashboardListCard(
-                        title = "Recent Events",
+                        title = "Recent events",
                         onAction = onEventsClick,
                         isEmpty = events.isEmpty(),
                         icon = Icons.ChartLine,
@@ -209,7 +211,7 @@ fun DashboardContent(
 
                 val trafficCard: @Composable (Modifier) -> Unit = { modifier ->
                     DashboardListCard(
-                        title = "Recent Traffic",
+                        title = "Recent traffic",
                         onAction = onTrafficClick,
                         isEmpty = traffic.isEmpty(),
                         icon = Icons.Server,
@@ -480,7 +482,7 @@ private fun DashboardListCard(
                     }
                 }
                 AlohomoraTextButton(
-                    text = "View All",
+                    text = "View all",
                     onClick = onAction,
                     uppercase = false,
                 )

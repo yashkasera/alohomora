@@ -33,6 +33,8 @@ interface AdbRepository {
     suspend fun findPairingEndpoint(serviceName: String): WirelessEndpoint?
     suspend fun restartServer(): String?
     suspend fun runCommandBlocking(deviceId: String?, args: List<String>): CommandResult
+    suspend fun runCommandBlocking(deviceId: String?, args: List<String>, timeoutSeconds: Long): CommandResult =
+        runCommandBlocking(deviceId, args)
     fun runCommand(deviceId: String?, rawCommand: String)
 
     /** Starts a long-running command (e.g. screenrecord) without awaiting it. */

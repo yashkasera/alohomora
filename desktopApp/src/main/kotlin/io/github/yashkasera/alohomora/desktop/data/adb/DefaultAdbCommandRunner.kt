@@ -22,6 +22,12 @@ internal class DefaultAdbCommandRunner(
         return AdbCommandResult(result.exitCode, result.stdout, result.stderr)
     }
 
+    override fun run(args: List<String>, timeoutSeconds: Long): AdbCommandResult {
+        val adb = AdbLocator.find() ?: return adbMissing()
+        val result = ProcessRunner.run(listOf(adb) + args, timeoutSeconds, TimeUnit.SECONDS)
+        return AdbCommandResult(result.exitCode, result.stdout, result.stderr)
+    }
+
     override fun runDetached(args: List<String>): String? {
         val adb = AdbLocator.find() ?: return ADB_MISSING_MESSAGE
         return ProcessRunner.runDetached(listOf(adb) + args)
