@@ -14,6 +14,7 @@ import io.ktor.utils.io.readFully
 import io.ktor.utils.io.writeFully
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -162,18 +164,10 @@ class DevToolsTcpServer {
                 // binding the wildcard address bought nothing and put the debug server —
                 // captured request/response bodies, auth headers, arbitrary app-DB table
                 // dumps — on the LAN behind a 4-digit OTP.
-                aSocket(DevToolsSocketSelector.manager).tcp()
-                    .bind(InetSocketAddress(LOOPBACK_HOST, port)) {
-                        // Kotlin/Native leaves this off, unlike the JVM: a connection this side
-                        // closed sits in TIME_WAIT on the port and blocks the rebind for ~30 s.
-                        reuseAddress = true
-                    }
+                bindRetryingWhileInUse(port)
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
-                val message = e.message.orEmpty()
-                if (message.contains("address already in use", ignoreCase = true) ||
-                    message.contains("eaddrinuse", ignoreCase = true)
-                ) {
+                if (e.isAddressInUse()) {
                     println("Alohomora DevTools server not started; port $port already in use.")
                 } else {
                     println("Alohomora DevTools server failed to start on port $port: ${e.message}")
@@ -208,6 +202,29 @@ class DevToolsTcpServer {
         return true
     }
 
+    // Ktor's close() returns before the OS releases the socket: the selector thread closes it on its
+    // next pass, so a rebind right after a stop can still see the old listener.
+    private suspend fun bindRetryingWhileInUse(port: Int): ServerSocket {
+        val deadline = TimeSource.Monotonic.markNow() + IN_USE_RETRY_MILLIS.milliseconds
+        while (true) {
+            try {
+                return aSocket(DevToolsSocketSelector.manager).tcp()
+                    .bind(InetSocketAddress(LOOPBACK_HOST, port)) {
+                        // Kotlin/Native leaves this off, unlike the JVM: a connection this side
+                        // closed sits in TIME_WAIT on the port and blocks the rebind for ~30 s.
+                        reuseAddress = true
+                    }
+            } catch (e: Throwable) {
+                if (e is CancellationException || !e.isAddressInUse() || deadline.hasPassedNow()) throw e
+                delay(IN_USE_RETRY_INTERVAL_MILLIS.milliseconds)
+            }
+        }
+    }
+
+    private fun Throwable.isAddressInUse(): Boolean = message.orEmpty().let {
+        it.contains("address already in use", ignoreCase = true) || it.contains("eaddrinuse", ignoreCase = true)
+    }
+
     fun stop() {
         serverJob?.cancel()
         serverJob = null
@@ -217,6 +234,8 @@ class DevToolsTcpServer {
 
     private companion object {
         const val CLOSE_TIMEOUT_MILLIS = 1_000L
+        const val IN_USE_RETRY_MILLIS = 2_000L
+        const val IN_USE_RETRY_INTERVAL_MILLIS = 50L
     }
 }
 
