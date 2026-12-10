@@ -7,6 +7,7 @@ import io.github.yashkasera.alohomora.cache.SharedPreferencesOverrides
 import io.github.yashkasera.alohomora.capture.CaptureSink
 import io.github.yashkasera.alohomora.common.ActionParameter
 import io.github.yashkasera.alohomora.common.CRASH_EVENT_NAME
+import io.github.yashkasera.alohomora.common.STALL_EVENT_NAME
 import io.github.yashkasera.alohomora.common.Error
 import io.github.yashkasera.alohomora.common.Event
 import io.github.yashkasera.alohomora.common.FeatureFlag
@@ -36,6 +37,11 @@ import io.github.yashkasera.alohomora.domain.repository.SpanRepository
 import io.github.yashkasera.alohomora.domain.repository.TrafficRepository
 import io.github.yashkasera.alohomora.error.ErrorCapture
 import io.github.yashkasera.alohomora.error.installCrashHandler
+import io.github.yashkasera.alohomora.stall.StallReport
+import io.github.yashkasera.alohomora.stall.StallWatchdogConfig
+import io.github.yashkasera.alohomora.stall.syncStallWatchdog
+import io.github.yashkasera.alohomora.stall.toError
+import io.github.yashkasera.alohomora.stall.toEventProperties
 import io.github.yashkasera.alohomora.data.db.AlohomoraDb
 import io.github.yashkasera.alohomora.plugin.CustomScreenPlugin
 import io.github.yashkasera.alohomora.plugin.PluginRegistry
@@ -146,6 +152,7 @@ internal object AlohomoraImpl {
             if (isDevToolsEnabled()) {
                 installCrashHandler()
                 installShakeToOpen()
+                syncStallWatchdog()
             }
         }
     }
@@ -371,6 +378,31 @@ internal object AlohomoraImpl {
 
     fun setShakeToOpenEnabled(enabled: Boolean) {
         ShakeToOpenState.enabled = enabled
+    }
+
+    fun setStallWatchdog(enabled: Boolean, thresholdMillis: Long) {
+        StallWatchdogConfig.thresholdMillis = thresholdMillis.coerceAtLeast(StallWatchdogConfig.MIN_THRESHOLD_MILLIS)
+        StallWatchdogConfig.enabled = enabled
+        // Before init the stored config is picked up by initInternal.
+        if (koinApplication != null && isDevToolsEnabled()) syncStallWatchdog()
+    }
+
+    // Runs on the watchdog thread, so the writes go to the IO scope like every other record call.
+    internal fun recordStall(report: StallReport) {
+        val start = Clock.System.now().toEpochMilliseconds() - report.durationMillis
+        scope.launch {
+            try {
+                koin?.get<EventsRepository>()?.save(
+                    Event(time = start, name = STALL_EVENT_NAME, properties = report.toEventProperties()),
+                )
+                // Straight to the repository: persistError would also mirror an App.Exception event.
+                if (report.durationMillis >= StallWatchdogConfig.ANR_LEVEL_MILLIS) {
+                    koin?.get<ErrorRepository>()?.save(report.toError(start))
+                }
+            } catch (e: Exception) {
+                Logger.d { "[Alohomora] Failed to record stall: ${e.message}" }
+            }
+        }
     }
 
     fun startDevToolsServer(port: Int): Boolean {

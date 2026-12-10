@@ -211,6 +211,28 @@ competing for those is how a debug library breaks a host app's crash reporter. S
 `recordError(reason:stackTrace:place:)` overload, which exists because a Swift `Error` is not a
 `KotlinThrowable`.
 
+### Stall watchdog
+
+`StallWatchdog` (`commonMain/.../stall/`) records main-thread stalls as `App.Stall` events, and stalls
+of `ANR_LEVEL_MILLIS` (5 s) or more also as a non-fatal `MainThreadStall` error. It starts from
+`initInternal` under the same DevTools gate as the crash handler; `Alohomora.setStallWatchdog` toggles
+it and sets the threshold (default 250 ms). Android only for now: the iOS actual is a no-op.
+
+- **Ping, never `Looper.setMessageLogging`.** A Looper has one message printer, and taking it would
+  replace whatever the host or a library installed. The watchdog posts a ping to the main queue every
+  `TICK_MILLIS` and times how long it waits, so durations can read short by up to one tick (the UI
+  says "≥").
+- **The engine is pure.** All threading comes in through `MainThreadProbe` and a clock, so
+  `StallWatchdogTest` drives it tick by tick in `commonTest`. Keep platform code in the probe.
+- **Three things are not stalls.** A debugger attached, the app in the background
+  (`ActivityTracker.isInBackground`, which ignores the stop/start of a configuration change), and a
+  tick gap longer than the threshold, meaning the watchdog thread itself was frozen. Each abandons
+  the pending ping; a late answer from it is ignored by generation.
+- **Write the error row straight to `ErrorRepository`.** `persistError` would also mirror an
+  `App.Exception` event, doubling the stall in Events.
+- Reports are capped at `MAX_REPORTS_PER_WINDOW` a minute, because device-side events are capped and
+  a janky screen would otherwise evict every other event. The next report carries `suppressedBefore`.
+
 ### Trace capture
 
 `Alohomora.recordSpan(...)` is the entire ingestion surface. **Alohomora depends on no tracing SDK,
