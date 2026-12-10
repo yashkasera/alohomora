@@ -218,19 +218,21 @@ of `ANR_LEVEL_MILLIS` (5 s) or more also as a non-fatal `MainThreadStall` error.
 `initInternal` under the same DevTools gate as the crash handler; `Alohomora.setStallWatchdog` toggles
 it and sets the threshold (default 250 ms). Android only for now: the iOS actual is a no-op.
 
-- **Ping, never `Looper.setMessageLogging`.** A Looper has one message printer, and taking it would
-  replace whatever the host or a library installed. The watchdog posts a ping to the main queue every
-  `TICK_MILLIS` and times how long it waits, so durations can read short by up to one tick (the UI
-  says "≥").
+- **Heartbeat, never `Looper.setMessageLogging`.** A Looper has one message printer, and taking it
+  would replace whatever the host or a library installed. The main thread reposts a beat every
+  `BEAT_MILLIS` and records how late each ran; a stall is a beat at least the threshold late, so
+  durations can read short by up to one beat (the UI says "≥"). The watchdog thread only checks the
+  last beat, sleeping as long as `step()` says.
 - **The engine is pure.** All threading comes in through `MainThreadProbe` and a clock, so
   `StallWatchdogTest` drives it tick by tick in `commonTest`. Keep platform code in the probe.
 - **Three things are not stalls.** A debugger attached, the app in the background
   (`ActivityTracker.isInBackground`, which ignores the stop/start of a configuration change), and a
-  tick gap longer than the threshold, meaning the watchdog thread itself was frozen. Each abandons
-  the pending ping; a late answer from it is ignored by generation.
+  watchdog thread waking later than planned by more than the threshold, meaning it was frozen
+  too. Each stops the heartbeat; beats from a stopped chain neither repost nor count.
 - **Its cost is wake-ups, not the step.** Measured on an S21 debug build, a 50 ms tick costs the same as
-  posting an empty `Runnable`, about 1.1% of a core on each of the watchdog and main threads. So the
-  Android thread parks while paused (`awaitForeground`, woken by `ActivityTracker`) rather than ticking.
+  posting an empty `Runnable`. So main beats on its own instead of being pinged from another thread,
+  the watchdog thread wakes about 6 times a second when healthy, and it parks while paused
+  (`awaitForeground`, woken by `ActivityTracker`).
 - **Write the error row straight to `ErrorRepository`.** `persistError` would also mirror an
   `App.Exception` event, doubling the stall in Events.
 - Reports are capped at `MAX_REPORTS_PER_WINDOW` a minute, because device-side events are capped and
