@@ -103,7 +103,7 @@ class ErrorScreenTest {
 
     /** Unlike Traffic and Events, this screen clears immediately — there is no confirmation sheet. */
     @Test
-    fun clearAllEmptiesTheListWithoutConfirming() {
+    fun clearAllEmptiesTheListOnceConfirmed() {
         console.seedErrors(
             error(reason = "java.lang.IllegalStateException: boom", index = 0),
             error(reason = "java.io.IOException: offline", index = 1),
@@ -111,6 +111,7 @@ class ErrorScreenTest {
 
         compose.launchConsole(Routes.Error)
         compose.onNodeWithTag(Chrome.CLEAR_ALL).performClick()
+        compose.onNodeWithTag(Chrome.CONFIRM_ACCEPT).performClick()
 
         // `awaitTag`, not `waitForIdle()`: clearing deletes through Room on the IO dispatcher and
         // the list only empties when the query flow re-emits, which the Compose clock cannot see.

@@ -148,7 +148,7 @@ fun EventsPanel(
             }
         }
         // Follows only while the user is already at the top; see FollowNewest.
-        FollowNewest(lazyListState, state.events.size)
+        FollowNewest(lazyListState, newestKey = state.events.firstOrNull()?.id)
 
         if (showClearConfirmation) {
             ClearCapturedDialog(

@@ -28,6 +28,10 @@ internal class ErrorRepositoryImpl(private val db: AlohomoraDb) : ErrorRepositor
     override fun observeUnviewed(limit: Int): Flow<List<Error>> =
         db.errorDao().observeUnviewed(limit)
 
+    override fun countUnviewed(): Flow<Long> = db.errorDao().countUnviewed()
+
+    override suspend fun markAllAsViewed() = db.errorDao().markAllAsViewed()
+
     override fun count(query: String): Flow<Long> =
         db.errorDao().count(query)
 }

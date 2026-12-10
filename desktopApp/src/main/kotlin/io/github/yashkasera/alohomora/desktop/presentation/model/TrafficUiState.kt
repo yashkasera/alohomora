@@ -30,16 +30,9 @@ data class TrafficFilterState(
     fun cleared(): TrafficFilterState = TrafficFilterState()
 }
 
-/**
- * Whether the response failed.
- *
- * A null status is deliberately **not** an error. It means the exchange produced no response code — still in
- * flight, or the capture never saw one — and calling that a failure would put requests in the Errors view that
- * may have succeeded. Same rule as [TrafficEntry.isSuccessful], read from the other end.
- */
-fun TrafficEntry.isError(): Boolean = (status ?: 0) >= HTTP_ERROR_FLOOR
-
-private const val HTTP_ERROR_FLOOR = 400
+// Delegates to the shared rule: a 4xx/5xx or a request that got no response (-1). Still in flight
+// is not an error.
+fun TrafficEntry.isError(): Boolean = isFailed()
 
 /** A traffic entry paired with the lowercased text a query is matched against. */
 data class IndexedTraffic(val entry: TrafficEntry, val haystack: String)

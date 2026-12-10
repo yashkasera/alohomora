@@ -364,7 +364,9 @@ internal class DevToolsRuntime(
             capacity = DevToolsDefaults.STREAM_BUFFER_CAPACITY,
             onBufferOverflow = BufferOverflow.DROP_OLDEST,
         )
-        private val eventAdapter = DevToolsStreamAdapter { event: Event -> event.time }
+        // Keyed on `id`: two events in the same millisecond, or one recorded with an earlier
+        // time, would otherwise be dropped as "not newer".
+        private val eventAdapter = DevToolsStreamAdapter { event: Event -> event.id }
 
         // Keyed on `id`, not `time`: ids are monotonic, so two errors recorded inside the same
         // millisecond are still ordered and neither is silently dropped as "not newer".

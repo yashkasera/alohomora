@@ -131,7 +131,7 @@ fun TracesPanel(
                 }
             }
         }
-        FollowNewest(lazyListState, traces.size)
+        FollowNewest(lazyListState, newestKey = traces.firstOrNull()?.traceId)
     }
 
     if (showClearConfirmation) {

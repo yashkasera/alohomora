@@ -112,7 +112,8 @@ class FakeDevToolsRepository(
 
     /** Answers a pending replay the way a `ReplayResultMessage(sent = true)` would. */
     fun deliverReplaySuccess(sourceTraceId: String, entry: TrafficEntry) {
-        traffic.value += entry
+        // Newest-first, like TrafficStore.
+        traffic.value = listOf(entry) + traffic.value
         replayState.value =
             replayState.value.copy(inFlight = replayState.value.inFlight - sourceTraceId)
     }

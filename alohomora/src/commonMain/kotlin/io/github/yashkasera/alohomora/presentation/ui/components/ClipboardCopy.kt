@@ -9,6 +9,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import kotlinx.coroutines.launch
 
+private const val MAX_CLIPBOARD_CHARS = 200_000
+
 internal data class ClipboardCopyState(
     val copy: (text: String) -> Unit,
     val snackbarHostState: SnackbarHostState,
@@ -23,13 +25,18 @@ internal fun rememberClipboardCopy(): ClipboardCopyState {
     return remember(clipboard, snackbarHostState, scope) {
         ClipboardCopyState(
             copy = { text ->
-                clipboard.setText(AnnotatedString(text))
+                // A clip travels in one Binder transaction (about 1 MB, shared by the process), so a
+                // full 1 MB body threw TransactionTooLargeException inside the host app.
+                val message = if (text.length > MAX_CLIPBOARD_CHARS) {
+                    "Too large to copy (${text.length / 1024} KB). Use Share instead."
+                } else if (runCatching { clipboard.setText(AnnotatedString(text)) }.isSuccess) {
+                    "Copied to clipboard"
+                } else {
+                    "Could not copy to clipboard"
+                }
                 scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(
-                        "Copied to clipboard",
-                        duration = SnackbarDuration.Short,
-                    )
+                    snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
                 }
             },
             snackbarHostState = snackbarHostState,

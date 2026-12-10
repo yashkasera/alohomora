@@ -177,7 +177,7 @@ internal fun EventsList(
         )
     } else {
         val listState = rememberLazyListState()
-        FollowNewest(listState, events.size)
+        FollowNewest(listState, newestKey = events.firstOrNull()?.id)
         LoadMoreNearEnd(listState, onLoadMore = onLoadMore)
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(

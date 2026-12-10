@@ -407,7 +407,7 @@ private fun ResponseTab(
                 Column {
                     AlohomoraCodeBlock(
                         isScrollable = false,
-                        accentBorder = !trace.isSuccessful(),
+                        accentBorder = trace.isFailed(),
                         content = formattedHeaders.joinToString("\n"),
                     )
                     Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))

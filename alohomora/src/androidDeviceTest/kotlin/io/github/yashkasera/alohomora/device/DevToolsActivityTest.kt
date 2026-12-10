@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.device
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
@@ -122,9 +123,16 @@ class DevToolsActivityTest {
         }
     }
 
-    /** What `TrafficNotificationHelper`'s content intent carries, plus the NEW_TASK a PendingIntent adds. */
+    /**
+     * What `TrafficNotificationHelper`'s content intent carries, plus the NEW_TASK a PendingIntent adds.
+     *
+     * Built as a MAIN/LAUNCHER intent because `onNewIntent` calls `setIntent`, and `ActivityScenario`
+     * ignores every lifecycle event from an activity whose intent no longer `filterEquals` its launch
+     * intent, so `close()` waited forever for a DESTROYED it had already discarded. Routing reads
+     * only the extras, so the action and category change nothing under test.
+     */
     private fun notificationIntent(): Intent =
-        Intent(context, DevToolsActivity::class.java)
+        Intent.makeMainActivity(ComponentName(context, DevToolsActivity::class.java))
             .putExtra(
                 TrafficNotificationHelper.EXTRA_START_DESTINATION,
                 TrafficNotificationHelper.DESTINATION_TRACE,

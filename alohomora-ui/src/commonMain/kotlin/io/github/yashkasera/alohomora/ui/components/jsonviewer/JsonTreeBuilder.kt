@@ -13,6 +13,11 @@ import kotlinx.serialization.json.longOrNull
 
 internal object JsonTreeBuilder {
 
+    // Paths are row keys and VisibleTreeState splits them on '.' and '['. Unescaped, the keys
+    // {"a.b":1,"a":{"b":2}} both became "$.a.b" and the LazyColumn threw on the duplicate key.
+    private fun String.asPathSegment(): String =
+        replace("%", "%25").replace(".", "%2E").replace("[", "%5B").replace("]", "%5D")
+
     fun build(element: JsonElement): JsonTree {
 
         val nodes = mutableMapOf<Path, JsonNode>()
@@ -25,14 +30,15 @@ internal object JsonTreeBuilder {
 
                 is JsonObject -> {
 
-                    val childPaths = el.entries.map { "$path.${it.key}" }
+                    val childPaths = el.entries.map { "$path.${it.key.asPathSegment()}" }
 
                     nodes[path] = JsonObjectNode(path, key, childPaths)
                     children[path] = childPaths
 
                     el.entries.forEach { (k, v) ->
-                        walk(v, "$path.$k", k)
-                        search.insert(k.lowercase(), "$path.$k")
+                        val childPath = "$path.${k.asPathSegment()}"
+                        walk(v, childPath, k)
+                        search.insert(k.lowercase(), childPath)
                     }
                 }
 

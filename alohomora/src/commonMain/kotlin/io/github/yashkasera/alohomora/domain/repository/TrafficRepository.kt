@@ -21,6 +21,10 @@ internal interface TrafficRepository : Repository<TrafficEntry, String> {
 
     fun observeUnviewedFailed(limit: Int = 50): Flow<List<TrafficEntry>>
 
+    fun countUnviewedFailed(): Flow<Long>
+
+    suspend fun markAllFailedAsViewed()
+
     fun count(): Flow<Long>
 
     fun count(query: String, method: String): Flow<Long>
