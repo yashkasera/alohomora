@@ -40,6 +40,9 @@ import java.util.Date
 import java.util.Locale
 import org.koin.compose.viewmodel.koinViewModel
 
+private const val FREEZE_MILLIS = 800L
+private const val ANR_FREEZE_MILLIS = 6_000L
+
 @Composable
 fun AndroidSampleApp() {
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -91,6 +94,21 @@ fun PostsScreen(
                     modifier = Modifier.testTag(ShowcaseTestTags.CRASH),
                 ) {
                     Text("Crash")
+                }
+
+                // Blocking main on purpose, for the stall watchdog: past its 250 ms default, and
+                // past the 5 s ANR level where the stall also lands in Errors.
+                FloatingActionButton(
+                    onClick = { Thread.sleep(FREEZE_MILLIS) },
+                    modifier = Modifier.testTag(ShowcaseTestTags.FREEZE),
+                ) {
+                    Text("Freeze")
+                }
+                FloatingActionButton(
+                    onClick = { Thread.sleep(ANR_FREEZE_MILLIS) },
+                    modifier = Modifier.testTag(ShowcaseTestTags.ANR_FREEZE),
+                ) {
+                    Text("ANR")
                 }
             }
         },
