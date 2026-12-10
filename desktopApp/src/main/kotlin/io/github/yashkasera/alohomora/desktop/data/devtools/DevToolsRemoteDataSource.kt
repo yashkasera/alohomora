@@ -5,6 +5,7 @@ import io.github.yashkasera.alohomora.common.DevToolsProtocol
 import io.github.yashkasera.alohomora.common.EnvelopeRead
 import io.github.yashkasera.alohomora.desktop.data.ios.UsbmuxByteChannel
 import io.github.yashkasera.alohomora.desktop.data.ios.UsbmuxClient
+import io.github.yashkasera.alohomora.desktop.data.ios.UsbmuxTimeoutException
 import io.github.yashkasera.alohomora.devtools.DevToolsSocket
 import io.github.yashkasera.alohomora.devtools.DevToolsTcpClient
 import kotlinx.coroutines.Dispatchers
@@ -36,11 +37,17 @@ open class DevToolsRemoteDataSource(
      */
     open suspend fun connectOverUsbmux(usbmuxDeviceId: Int, port: Int): DevToolsSocket =
         withContext(Dispatchers.IO) {
-            val channel = usbmux.connect(usbmuxDeviceId, port)
-                ?: error(
-                    "Could not open a usbmux tunnel to port $port. Is the app running and " +
-                        "is the DevTools server enabled? (iOS suspends backgrounded apps.)",
+            val channel = try {
+                usbmux.connect(usbmuxDeviceId, port)
+            } catch (e: UsbmuxTimeoutException) {
+                error(
+                    "${e.message}. A Wi-Fi-paired iPhone that is locked or off the network " +
+                        "stalls here; connect it over USB.",
                 )
+            } ?: error(
+                "Could not open a usbmux tunnel to port $port. Is the app running and " +
+                    "is the DevTools server enabled? (iOS suspends backgrounded apps.)",
+            )
             DevToolsSocket.over(UsbmuxByteChannel(channel))
         }
 

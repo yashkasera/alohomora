@@ -5,6 +5,7 @@ import io.ktor.network.sockets.InetSocketAddress
 import io.ktor.network.sockets.ServerSocket
 import io.ktor.network.sockets.Socket
 import io.ktor.network.sockets.aSocket
+import io.ktor.network.sockets.awaitClosed
 import io.ktor.network.sockets.openReadChannel
 import io.ktor.network.sockets.openWriteChannel
 import io.ktor.utils.io.ByteReadChannel
@@ -13,13 +14,21 @@ import io.ktor.utils.io.readFully
 import io.ktor.utils.io.writeFully
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 private object DevToolsSocketSelector {
     val manager: SelectorManager = SelectorManager(Dispatchers.IO)
@@ -118,6 +127,10 @@ class DevToolsTcpServer {
     @Volatile
     private var serverJob: Job? = null
 
+    /** The last job started, kept after [stop] so the next start can wait for it to let go of the port. */
+    @Volatile
+    private var previousJob: Job? = null
+
     /**
      * Binds [port] and accepts clients.
      *
@@ -125,35 +138,36 @@ class DevToolsTcpServer {
      * dispatcher (see below), so the `Boolean` return is optimistic and cannot distinguish a clean
      * start from "port already in use"; the callback can. A caller that needs to reflect a failed
      * bind in its own state must use it — [DevToolsRuntime] does, to keep `serverState` honest.
-     * Invoked exactly once per `start` call: `true` on a successful (or already-bound) listener,
-     * `false` when the bind throws.
+     * Invoked at most once per `start` call: `true` on a successful listener or when one is already
+     * starting or bound, `false` when the bind throws, and not at all when [stop] cancels the start.
      */
     fun start(
         port: Int,
         onBindResult: ((Boolean) -> Unit)? = null,
         onClient: (DevToolsSocket) -> Unit,
     ): Boolean {
-        if (serverSocket != null) {
+        // A job that has ended, from a failed bind, must not count: the caller is retrying.
+        if (serverJob?.isActive == true) {
             onBindResult?.invoke(true)
             return true
         }
+        val previous = previousJob
         // All heavy work — SelectorManager init, TCP bind, accept loop — runs on the IO
         // dispatcher. On iOS, accessing SelectorManager or calling runBlocking from the main
         // thread before the run loop starts aborts the process; launching on scope avoids this.
-        serverJob = scope.launch {
+        val job = scope.launch {
+            // A stop() just before this start may still be closing its listener on the same port.
+            previous?.join()
             val server = try {
                 // Loopback ONLY, never 0.0.0.0. The desktop client always reaches this
                 // through `adb forward`, which originates on the device's loopback, so
                 // binding the wildcard address bought nothing and put the debug server —
                 // captured request/response bodies, auth headers, arbitrary app-DB table
                 // dumps — on the LAN behind a 4-digit OTP.
-                aSocket(DevToolsSocketSelector.manager).tcp()
-                    .bind(InetSocketAddress(LOOPBACK_HOST, port))
+                bindRetryingWhileInUse(port)
             } catch (e: Throwable) {
-                val message = e.message.orEmpty()
-                if (message.contains("address already in use", ignoreCase = true) ||
-                    message.contains("eaddrinuse", ignoreCase = true)
-                ) {
+                if (e is CancellationException) throw e
+                if (e.isAddressInUse()) {
                     println("Alohomora DevTools server not started; port $port already in use.")
                 } else {
                     println("Alohomora DevTools server failed to start on port $port: ${e.message}")
@@ -161,18 +175,54 @@ class DevToolsTcpServer {
                 onBindResult?.invoke(false)
                 return@launch
             }
-            serverSocket = server
-            onBindResult?.invoke(true)
-            while (true) {
-                val socket = try {
-                    server.accept()
-                } catch (_: Throwable) {
-                    break
+            try {
+                // bind() completes even when stop() cancelled it mid-flight; this listener must
+                // then be closed below rather than left holding the port.
+                currentCoroutineContext().ensureActive()
+                serverSocket = server
+                onBindResult?.invoke(true)
+                while (true) {
+                    val socket = try {
+                        server.accept()
+                    } catch (_: Throwable) {
+                        break
+                    }
+                    onClient(DevToolsSocket(socket))
                 }
-                onClient(DevToolsSocket(socket))
+            } finally {
+                if (serverSocket === server) serverSocket = null
+                withContext(NonCancellable) {
+                    server.close()
+                    withTimeoutOrNull(CLOSE_TIMEOUT_MILLIS.milliseconds) { server.awaitClosed() }
+                }
             }
         }
+        serverJob = job
+        previousJob = job
         return true
+    }
+
+    // Ktor's close() returns before the OS releases the socket: the selector thread closes it on its
+    // next pass, so a rebind right after a stop can still see the old listener.
+    private suspend fun bindRetryingWhileInUse(port: Int): ServerSocket {
+        val deadline = TimeSource.Monotonic.markNow() + IN_USE_RETRY_MILLIS.milliseconds
+        while (true) {
+            try {
+                return aSocket(DevToolsSocketSelector.manager).tcp()
+                    .bind(InetSocketAddress(LOOPBACK_HOST, port)) {
+                        // Kotlin/Native leaves this off, unlike the JVM: a connection this side
+                        // closed sits in TIME_WAIT on the port and blocks the rebind for ~30 s.
+                        reuseAddress = true
+                    }
+            } catch (e: Throwable) {
+                if (e is CancellationException || !e.isAddressInUse() || deadline.hasPassedNow()) throw e
+                delay(IN_USE_RETRY_INTERVAL_MILLIS.milliseconds)
+            }
+        }
+    }
+
+    private fun Throwable.isAddressInUse(): Boolean = message.orEmpty().let {
+        it.contains("address already in use", ignoreCase = true) || it.contains("eaddrinuse", ignoreCase = true)
     }
 
     fun stop() {
@@ -180,6 +230,12 @@ class DevToolsTcpServer {
         serverJob = null
         serverSocket?.close()
         serverSocket = null
+    }
+
+    private companion object {
+        const val CLOSE_TIMEOUT_MILLIS = 1_000L
+        const val IN_USE_RETRY_MILLIS = 2_000L
+        const val IN_USE_RETRY_INTERVAL_MILLIS = 50L
     }
 }
 
