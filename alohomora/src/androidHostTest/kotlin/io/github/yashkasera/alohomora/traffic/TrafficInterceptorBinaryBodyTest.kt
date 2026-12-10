@@ -39,10 +39,9 @@ class TrafficInterceptorBinaryBodyTest {
     private class RecordingTrafficDao : TrafficDao {
         val inserted = CompletableFuture<TrafficEntry>()
 
-        override suspend fun insert(item: TrafficEntry): Long {
-            inserted.complete(item)
-            return 1
-        }
+        // Not recorded: the response write lands here too, and a previous test's late one could
+        // arrive after the container swap and win the future.
+        override suspend fun insert(item: TrafficEntry): Long = 1
 
         override suspend fun update(item: TrafficEntry): Int = 1
         override fun getById(id: String): Flow<TrafficEntry?> = emptyFlow()
@@ -57,7 +56,10 @@ class TrafficInterceptorBinaryBodyTest {
         override fun countMatching(query: String, method: String): Flow<Long> = emptyFlow()
         override suspend fun markAsViewed(id: String) = Unit
         override fun observeUnviewedFailed(limit: Int): Flow<List<TrafficEntry>> = emptyFlow()
-        override suspend fun insertIfAbsent(item: TrafficEntry): Long = insert(item)
+        override suspend fun insertIfAbsent(item: TrafficEntry): Long {
+            inserted.complete(item)
+            return 1
+        }
         override suspend fun getLatestSummaries(limit: Int): List<TrafficEntry> = emptyList()
         override fun countUnviewedFailed(): Flow<Long> = emptyFlow()
         override suspend fun markAllFailedAsViewed() = Unit
