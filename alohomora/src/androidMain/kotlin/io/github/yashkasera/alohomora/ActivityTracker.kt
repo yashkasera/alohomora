@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import io.github.yashkasera.alohomora.stall.AndroidStallWatchdog
 import java.lang.ref.WeakReference
 
 internal data class ActivityEvent(
@@ -114,6 +115,7 @@ internal object ActivityTracker : Application.ActivityLifecycleCallbacks {
     override fun onActivityStarted(activity: Activity) {
         everStarted = true
         if (changingConfigurations) changingConfigurations = false else startedActivities++
+        AndroidStallWatchdog.onForeground()
         record(activity, ActivityState.STARTED)
     }
 

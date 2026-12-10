@@ -228,6 +228,9 @@ it and sets the threshold (default 250 ms). Android only for now: the iOS actual
   (`ActivityTracker.isInBackground`, which ignores the stop/start of a configuration change), and a
   tick gap longer than the threshold, meaning the watchdog thread itself was frozen. Each abandons
   the pending ping; a late answer from it is ignored by generation.
+- **Its cost is wake-ups, not the step.** Measured on an S21 debug build, a 50 ms tick costs the same as
+  posting an empty `Runnable`, about 1.1% of a core on each of the watchdog and main threads. So the
+  Android thread parks while paused (`awaitForeground`, woken by `ActivityTracker`) rather than ticking.
 - **Write the error row straight to `ErrorRepository`.** `persistError` would also mirror an
   `App.Exception` event, doubling the stall in Events.
 - Reports are capped at `MAX_REPORTS_PER_WINDOW` a minute, because device-side events are capped and

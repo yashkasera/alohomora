@@ -11,7 +11,15 @@ import io.github.yashkasera.alohomora.AlohomoraImpl
 internal actual fun syncStallWatchdog() = AndroidStallWatchdog.sync()
 
 internal object AndroidStallWatchdog {
+    private const val DEBUGGER_POLL_MILLIS = 1_000L
     private var thread: Thread? = null
+    private val foreground = Object()
+
+    fun onForeground() = synchronized(foreground) { foreground.notifyAll() }
+
+    private fun awaitForeground() = synchronized(foreground) {
+        while (ActivityTracker.isInBackground) foreground.wait()
+    }
 
     @Synchronized
     fun sync() {
@@ -38,8 +46,16 @@ internal object AndroidStallWatchdog {
         val self = Thread.currentThread()
         while (!self.isInterrupted) {
             try {
-                watchdog.step()
-                Thread.sleep(StallWatchdog.TICK_MILLIS)
+                // Each wake costs about as much as the step itself, so a paused watchdog parks. The
+                // first step after it resumes sees a gap over the threshold and abandons.
+                when {
+                    ActivityTracker.isInBackground -> awaitForeground()
+                    Debug.isDebuggerConnected() -> Thread.sleep(DEBUGGER_POLL_MILLIS)
+                    else -> {
+                        watchdog.step()
+                        Thread.sleep(StallWatchdog.TICK_MILLIS)
+                    }
+                }
             } catch (e: InterruptedException) {
                 return
             } catch (e: Exception) {
