@@ -79,6 +79,9 @@ internal object ActivityTracker : Application.ActivityLifecycleCallbacks {
     val isInBackground: Boolean
         get() = everStarted && startedActivities == 0
 
+    val hasStartedActivity: Boolean
+        get() = startedActivities > 0
+
     fun attach(application: Application) {
         applicationContext = application.applicationContext
         application.registerActivityLifecycleCallbacks(this)
@@ -116,6 +119,7 @@ internal object ActivityTracker : Application.ActivityLifecycleCallbacks {
         everStarted = true
         if (changingConfigurations) changingConfigurations = false else startedActivities++
         AndroidStallWatchdog.onForeground()
+        AndroidShakeToOpen.sync()
         record(activity, ActivityState.STARTED)
     }
 
@@ -139,6 +143,7 @@ internal object ActivityTracker : Application.ActivityLifecycleCallbacks {
         } else {
             startedActivities = (startedActivities - 1).coerceAtLeast(0)
         }
+        AndroidShakeToOpen.sync()
         record(activity, ActivityState.STOPPED)
     }
 
