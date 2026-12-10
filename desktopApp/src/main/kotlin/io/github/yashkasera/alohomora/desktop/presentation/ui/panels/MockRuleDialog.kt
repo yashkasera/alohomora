@@ -148,7 +148,7 @@ fun MockRulesSideSheet(
                 }
 
                 AlohomoraTextButton(
-                    text = "Enable Mocking",
+                    text = "Enable mocking",
                     leadingIcon = {
                         AlohomoraTriStateCheckbox(
                             state = state,

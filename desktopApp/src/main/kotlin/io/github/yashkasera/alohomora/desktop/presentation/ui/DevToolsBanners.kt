@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,8 +9,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import io.github.yashkasera.alohomora.ui.components.AlohomoraOutlinedButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTextButton
 import io.github.yashkasera.alohomora.ui.components.ConnectionDotState
@@ -56,11 +62,7 @@ internal fun DeviceErrorBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
         ) {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
+            BannerMessage(text = message, modifier = Modifier.weight(1f))
             AlohomoraTextButton(
                 text = "Dismiss",
                 onClick = onDismiss,
@@ -95,7 +97,7 @@ internal fun ReconnectingBanner(
         ) {
             ConnectionStatusDot(state = ConnectionDotState.Reconnecting)
             Text(
-                text = "Reconnecting (attempt $attempt)...",
+                text = "Reconnecting (attempt $attempt)…",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -125,9 +127,8 @@ internal fun ConnectionFailedBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
         ) {
-            Text(
+            BannerMessage(
                 text = "Connection failed: $reason. Data below is from the last session.",
-                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
             AlohomoraTextButton(
@@ -138,4 +139,22 @@ internal fun ConnectionFailedBanner(
             )
         }
     }
+}
+
+// Two lines by default: a raw exception message can run to five, and two stacked banners then
+// pushed the panel off a 600 px window. A click shows the rest.
+@Composable
+private fun BannerMessage(text: String, modifier: Modifier = Modifier) {
+    var expanded by remember(text) { mutableStateOf(false) }
+    var overflows by remember(text) { mutableStateOf(false) }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = if (expanded) Int.MAX_VALUE else 2,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+        modifier = modifier.then(
+            if (overflows || expanded) Modifier.clickable(onClickLabel = if (expanded) "Collapse" else "Show full message") { expanded = !expanded } else Modifier,
+        ),
+    )
 }

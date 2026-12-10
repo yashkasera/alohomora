@@ -36,7 +36,7 @@ fun SlackShareDialog(
     onShareText: (String) -> Unit,
     onClearError: () -> Unit,
     onShareCurl: ((String) -> Unit)? = null,
-    shareTextLabel: String = "Share Text to Slack",
+    shareTextLabel: String = "Share text to Slack",
 ) {
     var email by remember { mutableStateOf("") }
 
@@ -52,7 +52,7 @@ fun SlackShareDialog(
                             email = it
                             if (shareError != null) onClearError()
                         },
-                        label = "Recipient Email",
+                        label = "Recipient email",
                         placeholder = "abc.xyz@example.org",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),

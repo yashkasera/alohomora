@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import io.github.yashkasera.alohomora.common.countLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -307,6 +309,7 @@ private fun CacheValueEditor(
                 AlohomoraSwitch(
                     checked = checked,
                     onCheckedChange = { onSubmit(it.toString()) },
+                    modifier = Modifier.semantics { contentDescription = "Value" },
                 )
             }
         }

@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.components
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -320,12 +322,14 @@ private fun McpServerSection(
     Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabledChange),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(text = "Enable MCP server", style = MaterialTheme.typography.bodyMedium)
-        AlohomoraSwitch(checked = enabled, onCheckedChange = onEnabledChange)
+        AlohomoraSwitch(checked = enabled, onCheckedChange = null)
     }
 
     Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
@@ -371,14 +375,16 @@ private fun McpServerSection(
     Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = writeEnabled, enabled = enabled, role = Role.Switch, onValueChange = onWriteEnabledChange),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(text = "Allow write tools", style = MaterialTheme.typography.bodyMedium)
         AlohomoraSwitch(
             checked = writeEnabled,
-            onCheckedChange = onWriteEnabledChange,
+            onCheckedChange = null,
             enabled = enabled,
         )
     }
@@ -547,7 +553,9 @@ private fun TeamConfigSection(
     Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xl))
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = state.developerMode, role = Role.Switch, onValueChange = onDeveloperModeChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -558,7 +566,7 @@ private fun TeamConfigSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        AlohomoraSwitch(checked = state.developerMode, onCheckedChange = onDeveloperModeChange)
+        AlohomoraSwitch(checked = state.developerMode, onCheckedChange = null)
     }
     if (state.developerMode && status is ConfigRepoStatus.Connected) {
         Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
@@ -841,14 +849,16 @@ private fun GeneralSection(
     Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = screenshotShowToast, role = Role.Switch, onValueChange = onScreenshotShowToastChange),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(text = "Show notification on capture", style = MaterialTheme.typography.bodyMedium)
         AlohomoraSwitch(
             checked = screenshotShowToast,
-            onCheckedChange = onScreenshotShowToastChange,
+            onCheckedChange = null,
         )
     }
 }

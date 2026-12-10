@@ -183,7 +183,7 @@ private fun ShortcutsTab(actions: List<CommandAction>) {
         ShortcutRow(label = "Toggle event properties", shortcut = shortcutLabel("E"))
         ShortcutRow(label = "Clear active panel", shortcut = shortcutLabel("Del", shift = true))
         ShortcutRow(label = "Close drawer / dialog", shortcut = "Esc")
-        ShortcutRow(label = "Command Palette", shortcut = shortcutLabel("K"))
+        ShortcutRow(label = "Command palette", shortcut = shortcutLabel("K"))
     }
 }
 

@@ -25,7 +25,7 @@ enum class TrafficExportFormat(
 ) {
     JSON("JSON", ".json", "Export traffic as JSON"),
     HAR("HAR 1.2", ".har", "Export traffic as HAR"),
-    CURL("cURL Script", ".sh", "Export traffic as cURL script"),
+    CURL("cURL script", ".sh", "Export traffic as cURL script"),
 }
 
 fun List<TrafficEntry>.toExportString(

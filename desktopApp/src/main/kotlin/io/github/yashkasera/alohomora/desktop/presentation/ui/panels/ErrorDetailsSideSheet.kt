@@ -130,7 +130,7 @@ fun ErrorDetailsSideSheet(
                         showSlackShareDialog = false
                     }
                 },
-                shareTextLabel = "Share Error to Slack",
+                shareTextLabel = "Share error to Slack",
                 onClearError = devToolsViewModel::clearSlackShareError,
             )
         }
@@ -163,7 +163,7 @@ private fun ColumnScope.ErrorDetailsContent(error: Error) {
             KeyValueRow(label = "Place", value = place)
         }
 
-        SectionLabel("Stack Trace")
+        SectionLabel("Stack trace")
         AlohomoraStackTrace(stackTrace = error.stackTrace?.takeIf(String::isNotBlank))
     }
 }

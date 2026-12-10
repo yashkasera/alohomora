@@ -114,7 +114,7 @@ class SlackShareService(
             appendLine()
             appendLine("• Method: ${trace.method ?: "N/A"} ${trace.pathWithQuery()}")
             appendLine("• Status: ${trace.status ?: "N/A"} ${trace.statusMessage()}")
-            appendLine("• Duration: ${trace.duration ?: 0}ms")
+            appendLine("• Duration: ${trace.duration ?: 0} ms")
             appendLine("• Time: ${trace.time ?: "N/A"}")
             appendLine()
             appendLine(content)

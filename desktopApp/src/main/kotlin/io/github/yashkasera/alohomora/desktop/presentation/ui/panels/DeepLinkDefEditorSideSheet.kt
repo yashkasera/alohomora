@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -257,7 +259,11 @@ private fun ParamRow(
                 label = param.type.name,
                 onClick = { onChange(param.copy(type = ParamType.entries[(param.type.ordinal + 1) % ParamType.entries.size])) },
             )
-            AlohomoraSwitch(checked = param.required, onCheckedChange = { onChange(param.copy(required = it)) })
+            AlohomoraSwitch(
+                checked = param.required,
+                onCheckedChange = { onChange(param.copy(required = it)) },
+                modifier = Modifier.semantics { contentDescription = "Required" },
+            )
             AlohomoraIconButton(onClick = onRemove) {
                 Icon(
                     imageVector = Icons.Trash,

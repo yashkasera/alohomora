@@ -30,7 +30,7 @@ fun TrafficExportDialog(
 
     AlohomoraAlertDialog(
         onDismissRequest = onDismiss,
-        title = "Export Traffic",
+        title = "Export traffic",
         content = {
             Column(
                 modifier = Modifier.fillMaxWidth(),

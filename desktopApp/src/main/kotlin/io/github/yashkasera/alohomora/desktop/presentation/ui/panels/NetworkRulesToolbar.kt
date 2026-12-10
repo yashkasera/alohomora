@@ -94,10 +94,10 @@ private fun ThrottleDropdown(
         ThrottleProfiles.PRESETS.forEach { profile ->
             val displayName = when (profile.name) {
                 "none" -> "No throttle"
-                "edge" -> "EDGE (800ms / 6 KB/s)"
-                "3g" -> "3G (400ms / 40 KB/s)"
-                "fast_3g" -> "Fast 3G (150ms / 200 KB/s)"
-                "slow_wifi" -> "Slow WiFi (50ms / 500 KB/s)"
+                "edge" -> "EDGE (800 ms / 6 KB/s)"
+                "3g" -> "3G (400 ms / 40 KB/s)"
+                "fast_3g" -> "Fast 3G (150 ms / 200 KB/s)"
+                "slow_wifi" -> "Slow Wi-Fi (50 ms / 500 KB/s)"
                 else -> profile.name
             }
             AlohomoraDropdownMenuItem(

@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -129,7 +131,9 @@ fun JourneyEditorSideSheet(
             }
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = current.ordered, role = Role.Switch, onValueChange = onToggleOrdered),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -140,7 +144,7 @@ fun JourneyEditorSideSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    AlohomoraSwitch(checked = current.ordered, onCheckedChange = onToggleOrdered)
+                    AlohomoraSwitch(checked = current.ordered, onCheckedChange = null)
                 }
             }
 

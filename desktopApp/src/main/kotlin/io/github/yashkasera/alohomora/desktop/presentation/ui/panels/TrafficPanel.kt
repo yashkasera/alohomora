@@ -300,9 +300,9 @@ private fun SelectionToolbar(
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.weight(1f),
             )
-            AlohomoraTextButton(text = "Select All", onClick = onSelectAll, enabled = !allSelected, uppercase = false)
+            AlohomoraTextButton(text = "Select all", onClick = onSelectAll, enabled = !allSelected, uppercase = false)
             AlohomoraTextButton(
-                text = "Deselect All",
+                text = "Deselect all",
                 onClick = onDeselectAll,
                 enabled = selectedCount != 0,
                 uppercase = false,

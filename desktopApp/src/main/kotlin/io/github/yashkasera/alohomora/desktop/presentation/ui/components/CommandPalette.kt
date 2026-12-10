@@ -450,7 +450,7 @@ fun buildCommandActions(
     )
     actions += CommandAction(
         id = "general_help",
-        label = "Keyboard Shortcuts",
+        label = "Keyboard shortcuts",
         category = ActionCategory.GENERAL,
         icon = Icons.CircleHelp,
         shortcutDisplay = shortcutLabel("/"),
@@ -458,7 +458,7 @@ fun buildCommandActions(
     )
     actions += CommandAction(
         id = "general_zoom_in",
-        label = "Zoom In",
+        label = "Zoom in",
         category = ActionCategory.GENERAL,
         icon = Icons.ZoomIn,
         shortcutDisplay = shortcutLabel("+"),
@@ -466,7 +466,7 @@ fun buildCommandActions(
     )
     actions += CommandAction(
         id = "general_zoom_out",
-        label = "Zoom Out",
+        label = "Zoom out",
         category = ActionCategory.GENERAL,
         icon = Icons.ZoomOut,
         shortcutDisplay = shortcutLabel("-"),
@@ -474,7 +474,7 @@ fun buildCommandActions(
     )
     actions += CommandAction(
         id = "general_reset_zoom",
-        label = "Reset Zoom",
+        label = "Reset zoom",
         category = ActionCategory.GENERAL,
         icon = Icons.ZoomIn,
         shortcutDisplay = shortcutLabel("0"),
@@ -482,7 +482,7 @@ fun buildCommandActions(
     )
     actions += CommandAction(
         id = "general_focus_search",
-        label = "Focus Search",
+        label = "Focus search",
         category = ActionCategory.GENERAL,
         icon = Icons.Search,
         shortcutDisplay = shortcutLabel("F"),
@@ -495,7 +495,7 @@ fun buildCommandActions(
 
         actions += CommandAction(
             id = "device_screenshot",
-            label = "Take Screenshot",
+            label = "Take screenshot",
             category = ActionCategory.DEVICE,
             icon = Icons.Camera,
             shortcutDisplay = shortcutLabel("S", shift = true),
@@ -504,7 +504,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "device_force_stop",
-            label = "Force Stop App",
+            label = "Force stop app",
             category = ActionCategory.DEVICE,
             icon = Icons.X,
             enabled = deviceReady && hasPackage,
@@ -512,7 +512,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "device_launch",
-            label = "Launch App",
+            label = "Launch app",
             category = ActionCategory.DEVICE,
             icon = Icons.Play,
             enabled = deviceReady && hasPackage,
@@ -520,7 +520,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "device_clear_data",
-            label = "Clear App Data",
+            label = "Clear app data",
             category = ActionCategory.DEVICE,
             icon = Icons.Trash,
             enabled = deviceReady && hasPackage,
@@ -528,7 +528,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "device_reboot",
-            label = "Reboot Device",
+            label = "Reboot device",
             category = ActionCategory.DEVICE,
             icon = Icons.RefreshCw,
             enabled = deviceReady,
@@ -544,7 +544,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "device_data",
-            label = "Toggle Mobile Data",
+            label = "Toggle mobile data",
             category = ActionCategory.DEVICE,
             icon = Icons.Activity,
             enabled = deviceReady,
@@ -552,7 +552,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "device_clear_logcat",
-            label = "Clear Logcat",
+            label = "Clear logcat",
             category = ActionCategory.DEVICE,
             icon = Icons.Trash,
             enabled = deviceReady,
@@ -601,7 +601,7 @@ fun buildCommandActions(
 
     actions += CommandAction(
         id = "data_clear_traffic",
-        label = "Clear Traffic",
+        label = "Clear traffic",
         category = ActionCategory.DATA,
         icon = Icons.Trash,
         enabled = isConnected,
@@ -609,7 +609,7 @@ fun buildCommandActions(
     )
     actions += CommandAction(
         id = "data_clear_traces",
-        label = "Clear Traces",
+        label = "Clear traces",
         category = ActionCategory.DATA,
         icon = Icons.Trash,
         enabled = isConnected,
@@ -617,7 +617,7 @@ fun buildCommandActions(
     )
     actions += CommandAction(
         id = "data_clear_events",
-        label = "Clear Events",
+        label = "Clear events",
         category = ActionCategory.DATA,
         icon = Icons.Trash,
         enabled = isConnected,
@@ -625,7 +625,7 @@ fun buildCommandActions(
     )
     actions += CommandAction(
         id = "data_clear_errors",
-        label = "Clear Errors",
+        label = "Clear errors",
         category = ActionCategory.DATA,
         icon = Icons.Trash,
         enabled = isConnected,
@@ -636,7 +636,7 @@ fun buildCommandActions(
     if (developerMode) {
         actions += CommandAction(
             id = "git_sync",
-            label = "Sync Config Repo",
+            label = "Sync config repo",
             category = ActionCategory.GIT,
             icon = Icons.RefreshCw,
             enabled = true,
@@ -644,7 +644,7 @@ fun buildCommandActions(
         )
         actions += CommandAction(
             id = "git_reveal_repo",
-            label = "Reveal Config Repo",
+            label = "Reveal config repo",
             category = ActionCategory.GIT,
             icon = Icons.GitGraph,
             enabled = true,

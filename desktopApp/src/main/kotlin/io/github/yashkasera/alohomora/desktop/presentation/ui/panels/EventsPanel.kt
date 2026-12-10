@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui.panels
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,17 +74,23 @@ fun EventsPanel(
                         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            "Show Properties",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-
-                        AlohomoraSwitch(
-                            checked = showProperties,
-                            onCheckedChange = { eventsViewModel.toggleShowProperties() },
-                        )
+                        Row(
+                            modifier = Modifier.toggleable(
+                                value = showProperties,
+                                role = Role.Switch,
+                                onValueChange = { eventsViewModel.toggleShowProperties() },
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Show properties",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            AlohomoraSwitch(checked = showProperties, onCheckedChange = null)
+                        }
 
                         AlohomoraIconButton(onClick = onOpenJourneys) {
                             Icon(

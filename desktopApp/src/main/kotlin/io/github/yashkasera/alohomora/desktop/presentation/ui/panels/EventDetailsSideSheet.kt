@@ -147,7 +147,7 @@ fun EventDetailsSideSheet(
                         showSlackShareDialog = false
                     }
                 },
-                shareTextLabel = "Share Event to Slack",
+                shareTextLabel = "Share event to Slack",
                 onClearError = devToolsViewModel::clearSlackShareError,
             )
         }
