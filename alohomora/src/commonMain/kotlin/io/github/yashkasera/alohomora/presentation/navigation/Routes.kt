@@ -28,6 +28,9 @@ internal sealed interface Routes {
     data object FeatureFlags : Routes
 
     @Serializable
+    data object DeepLinks : Routes
+
+    @Serializable
     data object Config : Routes
 
     @Serializable

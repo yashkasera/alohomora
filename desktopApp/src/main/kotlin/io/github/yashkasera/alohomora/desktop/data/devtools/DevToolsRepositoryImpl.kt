@@ -1,5 +1,12 @@
 package io.github.yashkasera.alohomora.desktop.data.devtools
 
+import io.github.yashkasera.alohomora.common.DeepLinkResultMessage
+import io.github.yashkasera.alohomora.common.DeepLinksSnapshotMessage
+import io.github.yashkasera.alohomora.common.SetDeepLinkCatalogMessage
+import io.github.yashkasera.alohomora.common.RequestDeepLinkRemoveMessage
+import io.github.yashkasera.alohomora.common.RequestOpenDeepLinkMessage
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkDef
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkVisit
 import io.github.yashkasera.alohomora.common.AuthFailureMessage
 import io.github.yashkasera.alohomora.common.AuthOtpRequiredMessage
 import io.github.yashkasera.alohomora.common.AuthResponseMessage
@@ -115,6 +122,10 @@ class DevToolsRepositoryImpl(
     override val deviceError: StateFlow<String?> = _deviceError.asStateFlow()
 
     private val _networkRulesSupported = MutableStateFlow(false)
+    private val _deepLinkSupported = MutableStateFlow(false)
+    override val deepLinkSupported: StateFlow<Boolean> = _deepLinkSupported.asStateFlow()
+    private val _deepLinkHistory = MutableStateFlow<List<DeepLinkVisit>>(emptyList())
+    override val deepLinkHistory: StateFlow<List<DeepLinkVisit>> = _deepLinkHistory.asStateFlow()
     override val networkRulesSupported: StateFlow<Boolean> = _networkRulesSupported.asStateFlow()
 
     private val _vpnThrottleSupported = MutableStateFlow(false)
@@ -424,6 +435,20 @@ class DevToolsRepositoryImpl(
         scope.launch { sendMessage(SetThrottleProfileMessage(profile = profile)) }
     }
 
+    override fun openDeepLinkOnDevice(url: String, open: Boolean, origin: String, error: String?) {
+        scope.launch {
+            sendMessage(RequestOpenDeepLinkMessage(url = url, open = open, origin = origin, error = error))
+        }
+    }
+
+    override fun removeDeepLink(url: String?) {
+        scope.launch { sendMessage(RequestDeepLinkRemoveMessage(url = url)) }
+    }
+
+    override fun setDeepLinkCatalog(catalog: List<DeepLinkDef>) {
+        scope.launch { sendMessage(SetDeepLinkCatalogMessage(catalog = catalog)) }
+    }
+
     override fun setMockRules(rules: List<MockRule>) {
         scope.launch { sendMessage(SetMockRulesMessage(rules = rules)) }
     }
@@ -599,6 +624,8 @@ class DevToolsRepositoryImpl(
                     spanStore.replace(payload.spans)
                     spanStore.setCaptureSupported(payload.spanCaptureSupported)
                     _networkRulesSupported.value = payload.networkRulesSupported
+                    _deepLinkSupported.value = payload.deepLinkSupported
+                    _deepLinkHistory.value = payload.deepLinks
                     _vpnThrottleSupported.value = payload.vpnThrottleSupported
                     _vpnState.value = payload.vpnThrottleState
                     trafficStore.replace(payload.traffic)
@@ -684,6 +711,13 @@ class DevToolsRepositoryImpl(
                 }
             }
 
+            is DeepLinksSnapshotMessage -> _deepLinkHistory.value = message.history
+
+            // Success needs nothing: the history snapshot that follows carries the new row.
+            is DeepLinkResultMessage -> if (!message.opened) {
+                _deviceError.value = "Deep link failed on the device: ${message.error ?: message.url}"
+            }
+
             is FeatureFlagsSnapshotMessage -> {
                 withContext(Dispatchers.Default) {
                     featureFlagStore.replace(message.flags)
@@ -735,6 +769,8 @@ class DevToolsRepositoryImpl(
     private fun clearAll() {
         _deviceError.value = null
         _networkRulesSupported.value = false
+        _deepLinkSupported.value = false
+        _deepLinkHistory.value = emptyList()
         _vpnThrottleSupported.value = false
         _vpnState.value = VpnThrottleState.OFF
         eventStore.clear()

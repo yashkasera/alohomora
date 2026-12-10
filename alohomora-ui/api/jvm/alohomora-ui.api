@@ -925,6 +925,17 @@ public final class io/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$D
 	public final fun table (Ljava/lang/String;)Ljava/lang/String;
 }
 
+public final class io/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$DeepLinks {
+	public static final field $stable I
+	public static final field CLEAR Ljava/lang/String;
+	public static final field INPUT Ljava/lang/String;
+	public static final field INSTANCE Lio/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$DeepLinks;
+	public static final field LIST Ljava/lang/String;
+	public static final field OPEN Ljava/lang/String;
+	public final fun saved (Ljava/lang/String;)Ljava/lang/String;
+	public final fun visit (Ljava/lang/String;)Ljava/lang/String;
+}
+
 public final class io/github/yashkasera/alohomora/ui/testing/AlohomoraTestTags$ErrorDetails {
 	public static final field $stable I
 	public static final field COPY Ljava/lang/String;

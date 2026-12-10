@@ -484,10 +484,17 @@ private fun DeepLinkHistoryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    formatRelativeTime(entry.timestamp),
+                    listOfNotNull(formatRelativeTime(entry.timestamp), entry.label).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                entry.error?.let { error ->
+                    Text(
+                        error,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
             AlohomoraIconButton(onClick = onReplay) {
                 Icon(

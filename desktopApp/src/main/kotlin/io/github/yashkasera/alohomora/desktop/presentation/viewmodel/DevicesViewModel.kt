@@ -458,7 +458,13 @@ class DevicesViewModel(
         }
     }
 
-    fun openDeepLink(deviceId: String?, url: String) {
+    /** Fires [url] over adb; [onFired] gets the error, or null once the activity started. */
+    fun openDeepLink(
+        deviceId: String?,
+        url: String,
+        keepLocalHistory: Boolean = true,
+        onFired: (error: String?) -> Unit = {},
+    ) {
         if (deviceId.isNullOrBlank()) {
             setActionError("Select a device first")
             return
@@ -468,10 +474,13 @@ class DevicesViewModel(
             return
         }
         scope.launch {
-            runLoggedBlocking(deviceId, DeviceShell.viewIntentArgs(url))
-            deepLinkHistoryStore.add(url)
-            _deepLinkHistory.value = deepLinkHistoryStore.load()
-            setActionMessage("Deep link opened")
+            val error = DeviceShell.viewIntentError(runLoggedBlocking(deviceId, DeviceShell.viewIntentArgs(url)))
+            if (keepLocalHistory) {
+                deepLinkHistoryStore.add(url)
+                _deepLinkHistory.value = deepLinkHistoryStore.load()
+            }
+            if (error == null) setActionMessage("Deep link opened") else setActionError(error)
+            onFired(error)
         }
     }
 

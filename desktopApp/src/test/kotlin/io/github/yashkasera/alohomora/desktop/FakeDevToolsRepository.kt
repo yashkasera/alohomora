@@ -1,5 +1,8 @@
 package io.github.yashkasera.alohomora.desktop
 
+import io.github.yashkasera.alohomora.common.RequestOpenDeepLinkMessage
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkDef
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkVisit
 import io.github.yashkasera.alohomora.common.Error
 import io.github.yashkasera.alohomora.common.Event
 import io.github.yashkasera.alohomora.common.FeatureFlag
@@ -47,6 +50,9 @@ class FakeDevToolsRepository(
     override val spans = MutableStateFlow<List<Span>>(emptyList())
     override val spanCaptureSupported = MutableStateFlow(false)
     override val networkRulesSupported = MutableStateFlow(false)
+    override val deepLinkSupported = MutableStateFlow(false)
+    override val deepLinkHistory = MutableStateFlow<List<DeepLinkVisit>>(emptyList())
+    val deepLinkRequests = mutableListOf<RequestOpenDeepLinkMessage>()
     override val vpnThrottleSupported = MutableStateFlow(false)
     override val vpnState = MutableStateFlow(VpnThrottleState.OFF)
     override val traffic = MutableStateFlow<List<TrafficEntry>>(emptyList())
@@ -129,6 +135,13 @@ class FakeDevToolsRepository(
     override fun setThrottleProfile(profile: ThrottleProfile) {
         throttleSet += profile
     }
+
+    override fun openDeepLinkOnDevice(url: String, open: Boolean, origin: String, error: String?) {
+        deepLinkRequests += RequestOpenDeepLinkMessage(url = url, open = open, origin = origin, error = error)
+    }
+
+    override fun removeDeepLink(url: String?) = Unit
+    override fun setDeepLinkCatalog(catalog: List<DeepLinkDef>) = Unit
 
     override fun setMockRules(rules: List<MockRule>) {
         mockRulesSent += rules

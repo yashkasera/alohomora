@@ -1,5 +1,12 @@
 package io.github.yashkasera.alohomora.devtools
 
+import io.github.yashkasera.alohomora.common.DeepLinksSnapshotMessage
+import io.github.yashkasera.alohomora.common.DeepLinkResultMessage
+import io.github.yashkasera.alohomora.common.SetDeepLinkCatalogMessage
+import io.github.yashkasera.alohomora.common.RequestDeepLinkRemoveMessage
+import io.github.yashkasera.alohomora.common.RequestOpenDeepLinkMessage
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkVisit
+import io.github.yashkasera.alohomora.deeplink.DeepLinkStore
 import io.github.yashkasera.alohomora.AlohomoraImpl
 import io.github.yashkasera.alohomora.common.AuthChallengeMessage
 import io.github.yashkasera.alohomora.common.AuthFailureMessage
@@ -144,6 +151,7 @@ internal class DevToolsRuntime(
     appDatabaseProvider: DevToolsAppDatabaseProvider,
     private val trustStore: DevToolsTrustStore,
     private val featureFlagStore: FeatureFlagStore,
+    private val deepLinkStore: DeepLinkStore,
 ) {
     private val eventsRepository: EventsRepository by eventsRepositoryLazy
     private val database: AlohomoraDb by databaseLazy
@@ -386,6 +394,7 @@ internal class DevToolsRuntime(
         // collectors stay gated until close() cancels the scope — the same lifetime they already
         // had — rather than streaming a duplicate of the snapshot.
         private val initialSnapshotSeeded = CompletableDeferred<Unit>()
+        private var sentDeepLinks: List<DeepLinkVisit>? = null
         private val otp = generatePairingCode()
         private var isAuthenticated = false
 
@@ -559,6 +568,9 @@ internal class DevToolsRuntime(
                             is SetVpnThrottleMessage -> handleVpnThrottle(message)
                             is RequestCustomActionMessage -> handleCustomAction(message)
                             is RequestPluginDataUpdateMessage -> handlePluginDataUpdate(message)
+                            is RequestOpenDeepLinkMessage -> handleOpenDeepLink(message)
+                            is RequestDeepLinkRemoveMessage -> deepLinkStore.remove(message.url)
+                            is SetDeepLinkCatalogMessage -> deepLinkStore.setCatalog(message.catalog)
                             // Includes UnknownMessage from a newer peer: ignore, don't disconnect.
                             else -> Unit
                         }
@@ -722,6 +734,7 @@ internal class DevToolsRuntime(
             connectionScope.launch { streamErrors() }
             connectionScope.launch { streamSpans() }
             connectionScope.launch { streamFeatureFlags() }
+            connectionScope.launch { streamDeepLinks() }
             connectionScope.launch { streamPluginData() }
             connectionScope.launch { observeVpnState() }
             connectionScope.launch { sendInitialState() }
@@ -848,6 +861,24 @@ internal class DevToolsRuntime(
             }
         }
 
+        private fun handleOpenDeepLink(message: RequestOpenDeepLinkMessage) {
+            connectionScope.launch {
+                if (!message.open) {
+                    deepLinkStore.record(message.url, message.origin, message.error)
+                    return@launch
+                }
+                val error = deepLinkStore.open(message.url, message.origin)
+                send(
+                    DeepLinkResultMessage(
+                        sequence = nextSequence(),
+                        url = message.url,
+                        opened = error == null,
+                        error = error,
+                    ),
+                )
+            }
+        }
+
         private fun handleReplayRequest(message: RequestReplayTraceMessage) {
             connectionScope.launch {
                 val request = message.request
@@ -895,6 +926,8 @@ internal class DevToolsRuntime(
             }
             val cacheKeys = cacheInspector.getAllKeys()
             val cacheStores = cacheInspector.getStores()
+            val deepLinks = deepLinkStore.latest()
+            sentDeepLinks = deepLinks
             val payload = InitialStatePayload(
                 events = events,
                 // Bodies are budgeted, not the rows: 200 entries with 1 MB bodies each would be far
@@ -920,6 +953,8 @@ internal class DevToolsRuntime(
                 featureFlags = featureFlagStore.getAll(),
                 actions = DevToolsActionRegistry.getDescriptors(),
                 pluginData = DevToolsPluginDataRegistry.getSnapshots(),
+                deepLinkSupported = true,
+                deepLinks = deepLinks,
             )
             eventAdapter.seed(events)
             errorAdapter.seed(errors)
@@ -979,6 +1014,16 @@ internal class DevToolsRuntime(
                         sendStream(StreamTrafficMessage(nextSequence(), item))
                     }
                 }
+        }
+
+        // Room re-emits the current list on collect; skip what the initial snapshot already carried.
+        private suspend fun streamDeepLinks() {
+            initialSnapshotSeeded.await()
+            deepLinkStore.history.collect { history ->
+                if (history == sentDeepLinks) return@collect
+                sentDeepLinks = history
+                sendStream(DeepLinksSnapshotMessage(nextSequence(), history))
+            }
         }
 
         private suspend fun streamFeatureFlags() {

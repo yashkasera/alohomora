@@ -301,13 +301,15 @@ Message types (the `@SerialName`s in `DevToolsMessages.kt`, the source of truth)
 - Auth: `AUTH_CHALLENGE`, `AUTH_RESPONSE`, `AUTH_OTP_REQUIRED`, `AUTH_SUCCESS`, `AUTH_FAILURE`
 - Streams: `STREAM_TRAFFIC`, `STREAM_EVENT`, `STREAM_ERROR`, `STREAM_SPAN`, `STREAM_PLUGIN_DATA`
 - Snapshots: `INITIAL_STATE`, `SNAPSHOT_DATABASE`, `SNAPSHOT_CACHE`, `SNAPSHOT_TRACE_SPANS`,
-  `SNAPSHOT_FEATURE_FLAGS`
+  `SNAPSHOT_FEATURE_FLAGS`, `SNAPSHOT_DEEP_LINKS`
 - Requests: `REQUEST_INITIAL_STATE`, `REQUEST_DATABASE_SCHEMA`, `REQUEST_DATABASE_TABLE`,
   `REQUEST_DATABASE_UPDATE`, `REQUEST_CACHE_VALUE`, `REQUEST_CACHE_UPDATE`, `REQUEST_CACHE_DELETE`,
   `REQUEST_CACHE_REFRESH`, `REQUEST_CLEAR`, `REQUEST_REPLAY_TRACE`, `REQUEST_TRACE_SPANS`,
-  `REQUEST_CUSTOM_ACTION`, `REQUEST_PLUGIN_DATA_UPDATE`
+  `REQUEST_CUSTOM_ACTION`, `REQUEST_PLUGIN_DATA_UPDATE`, `REQUEST_OPEN_DEEP_LINK`,
+  `REQUEST_DEEP_LINK_REMOVE`, `SET_DEEP_LINK_CATALOG`
 - Network rules: `SET_MOCK_RULES`, `SET_THROTTLE_PROFILE`, `SET_VPN_THROTTLE`, `VPN_STATE`
 - Results and control: `REPLAY_RESULT`, `CUSTOM_ACTION_RESULT`, `PLUGIN_DATA_UPDATE_RESULT`,
+  `DEEP_LINK_RESULT`,
   `DEVICE_ERROR`, `SERVER_SHUTTING_DOWN`, `PING`, `PONG`, plus the decode-only sentinel `UNKNOWN`
 
 **Liveness (`PING`/`PONG`):** the device pings an idle client every
@@ -363,8 +365,8 @@ the current build knows its own types, so it cannot impersonate an older peer an
 `SlackShareService`. `platformModule` is `expect`/`actual` — Android provides Room database builder,
 `AndroidCacheInspector`, `AndroidAppDatabaseProvider`, `DevToolsTcpServer`, and `ShareManager`.
 
-**Persistence:** `AlohomoraDb : RoomDatabase` (currently `version = 5`) with five entities (
-`TrafficEntry`, `Event`, `Error`, `Screen`, `Span`). Uses bundled SQLite. The database undergoes a
+**Persistence:** `AlohomoraDb : RoomDatabase` (currently `version = 9`) with six entities (
+`TrafficEntry`, `Event`, `Error`, `Screen`, `Span`, `DeepLinkVisit`). Uses bundled SQLite. The database undergoes a
 `PRAGMA quick_check` health validation at startup; corrupt databases are deleted and recreated.
 
 **Layering:** `data/datasource/local/` (Room DAOs) → `data/repository/` (impls) →
@@ -481,6 +483,27 @@ to `~/.alohomora/deeplink-history.json`. `add()` deduplicates, prepends, caps at
 **Entry points:** Dashboard toolbar button, Command Palette ("Deep Link Builder" in DEVICE
 category).
 State `showDeepLinkBuilder` lives in `DevToolsDesktopApp`.
+
+### Deep link sync (phone ↔ desktop)
+
+The phone console has its own Deep Links screen (`Routes.DeepLinks`), and the two consoles share
+one history. Ownership is split so nothing ever needs merging:
+
+- **The device owns the history, per app.** `DeepLinkVisit` rows in Room (one per URL, capped at
+  50), streamed whole as `SNAPSHOT_DEEP_LINKS` on change and seeded in `InitialStatePayload`. With
+  `deepLinkSupported` the desktop History tab shows that list and routes remove/clear to the device;
+  the desktop file above is only used against an app without it.
+- **The desktop owns the catalog.** `DeepLinkCatalogSync` pushes LOCAL + TEAM defs via
+  `SET_DEEP_LINK_CATALOG` on every connect and catalog edit; the phone keeps a read-only in-memory
+  copy (SAVED ON DESKTOP), so a saved link tapped there fills the field, never fires a template.
+- **Android fires over adb, iOS on the device** (`DeepLinkRoute`). Android 10+ blocks a backgrounded
+  app from starting an activity, so asking the device to open would fail silently; the desktop
+  runs `am start`, then sends `REQUEST_OPEN_DEEP_LINK(open = false, error)` so the device only
+  records it. iOS has no adb, so it sends `open = true` and a failed open comes back as
+  `DEEP_LINK_RESULT` into the `deviceError` banner. MCP `fire_deeplink` takes the same routes with
+  origin `agent`.
+- `am start` failure is read from its output, not just the exit code (`DeviceShell.viewIntentError`):
+  older builds print `Error:` and exit 0.
 
 ### Command palette
 

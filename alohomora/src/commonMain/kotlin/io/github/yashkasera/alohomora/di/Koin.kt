@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.di
 
+import io.github.yashkasera.alohomora.presentation.ui.screens.deeplinks.DeepLinksViewModel
+import io.github.yashkasera.alohomora.deeplink.DeepLinkStore
 import io.github.yashkasera.alohomora.data.db.AlohomoraDb
 import io.github.yashkasera.alohomora.data.repository.ErrorRepositoryImpl
 import io.github.yashkasera.alohomora.data.repository.EventsRepositoryImpl
@@ -63,6 +65,8 @@ internal val appModule = module {
     single { get<AlohomoraDb>().errorDao() }
     single { get<AlohomoraDb>().screenDao() }
     single { get<AlohomoraDb>().spanDao() }
+    single { get<AlohomoraDb>().deepLinkDao() }
+    single { DeepLinkStore(get(), get()) }
 
     single<TrafficRepository> { TrafficRepositoryImpl(get()) }
     single<EventsRepository> { EventsRepositoryImpl(get()) }
@@ -70,7 +74,7 @@ internal val appModule = module {
     single<SpanRepository> { SpanRepositoryImpl(get()) }
 
     single { FeatureFlagStore() }
-    single { DevToolsRuntime(inject(), inject(), get(), get(), get(), get(), get()) }
+    single { DevToolsRuntime(inject(), inject(), get(), get(), get(), get(), get(), get()) }
 
 
     factory { GetErrorDetailsUseCase(get()) }
@@ -102,6 +106,7 @@ internal val appModule = module {
     viewModel { DatabaseViewModel(get()) }
     viewModel { CacheViewModel(get()) }
     viewModel { FeatureFlagsViewModel(get()) }
+    viewModel { DeepLinksViewModel(get()) }
     viewModel { GitHistoryViewModel() }
     viewModel { ErrorViewModel(get()) }
     viewModel { (errorId: Long) -> ErrorDetailsViewModel(errorId, get(), get(), get()) }

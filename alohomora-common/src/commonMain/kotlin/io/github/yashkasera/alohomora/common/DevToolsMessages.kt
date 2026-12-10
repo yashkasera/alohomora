@@ -1,5 +1,8 @@
 package io.github.yashkasera.alohomora.common
 
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkVisit
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkOrigin
+import io.github.yashkasera.alohomora.common.deeplink.DeepLinkDef
 import io.github.yashkasera.alohomora.replay.ReplayRequest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -145,6 +148,55 @@ data class CacheSnapshotMessage(
 data class FeatureFlagsSnapshotMessage(
     override val sequence: Long,
     val flags: List<FeatureFlag>,
+) : DevToolsMessage()
+
+/** The device's deep link history, newest first. Sent whole on every change, like feature flags. */
+@Serializable
+@SerialName("SNAPSHOT_DEEP_LINKS")
+data class DeepLinksSnapshotMessage(
+    override val sequence: Long,
+    val history: List<DeepLinkVisit>,
+) : DevToolsMessage()
+
+/**
+ * Records a deep link, and opens it on the device only when [open] is true (iOS). Android desktops
+ * fire over adb and send `open = false`; see "Deep link sync" in CLAUDE.md for why.
+ */
+@Serializable
+@SerialName("REQUEST_OPEN_DEEP_LINK")
+data class RequestOpenDeepLinkMessage(
+    override val sequence: Long = 0,
+    val url: String,
+    val open: Boolean = true,
+    val origin: String = DeepLinkOrigin.DESKTOP,
+    /** Why the desktop's own adb fire failed, recorded as-is; only meaningful with `open = false`. */
+    val error: String? = null,
+) : DevToolsMessage()
+
+/** The outcome of a [RequestOpenDeepLinkMessage] that asked the device to open the link. */
+@Serializable
+@SerialName("DEEP_LINK_RESULT")
+data class DeepLinkResultMessage(
+    override val sequence: Long,
+    val url: String,
+    val opened: Boolean,
+    val error: String? = null,
+) : DevToolsMessage()
+
+/** Removes [url] from the device's deep link history, or every entry when it is null. */
+@Serializable
+@SerialName("REQUEST_DEEP_LINK_REMOVE")
+data class RequestDeepLinkRemoveMessage(
+    override val sequence: Long = 0,
+    val url: String? = null,
+) : DevToolsMessage()
+
+/** The desktop's saved deep links, shown read-only in the phone console. Replaces the previous set. */
+@Serializable
+@SerialName("SET_DEEP_LINK_CATALOG")
+data class SetDeepLinkCatalogMessage(
+    override val sequence: Long = 0,
+    val catalog: List<DeepLinkDef>,
 ) : DevToolsMessage()
 
 /**
@@ -676,4 +728,8 @@ data class InitialStatePayload(
     val featureFlags: List<FeatureFlag> = emptyList(),
     val actions: List<ActionDescriptor> = emptyList(),
     val pluginData: List<PluginDataSnapshot> = emptyList(),
+    // False from an app predating deep link sync, so a newer desktop falls back to adb and its own
+    // history file rather than sending into a void.
+    val deepLinkSupported: Boolean = false,
+    val deepLinks: List<DeepLinkVisit> = emptyList(),
 )

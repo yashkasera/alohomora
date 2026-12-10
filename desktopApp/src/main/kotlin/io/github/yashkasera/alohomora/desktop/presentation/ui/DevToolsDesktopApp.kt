@@ -1,5 +1,8 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui
 
+import io.github.yashkasera.alohomora.desktop.data.local.DeepLinkEntry
+import io.github.yashkasera.alohomora.common.deeplink.deepLinkOriginLabel
+import io.github.yashkasera.alohomora.desktop.domain.model.DeepLinkRoute
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -202,6 +205,21 @@ fun DevToolsDesktopApp(
     if (selectedDevice != null) lastKnownPlatform = selectedDevice.platform
     val connectedPlatform = lastKnownPlatform
     val isAndroid = connectedPlatform == DevicePlatform.ANDROID
+
+    // With a connected app the history is that app's own, shared with the phone console.
+    val deviceKeepsDeepLinks by devToolsViewModel.deepLinkSupported.collectAsState()
+    val fireDeepLink: (String) -> Unit = { url ->
+        when (DeepLinkRoute.of(connectedPlatform, deviceKeepsDeepLinks)) {
+            DeepLinkRoute.ADB -> devicesViewModel.openDeepLink(selectedDeviceId, url)
+            DeepLinkRoute.ADB_THEN_RECORD ->
+                devicesViewModel.openDeepLink(selectedDeviceId, url, keepLocalHistory = false) { error ->
+                    devToolsViewModel.openDeepLinkOnDevice(url, open = false, error = error)
+                }
+            DeepLinkRoute.DEVICE -> devToolsViewModel.openDeepLinkOnDevice(url, open = true)
+            DeepLinkRoute.UNAVAILABLE ->
+                devicesViewModel.setActionError("Connect to the app with Alohomora to open links on iOS")
+        }
+    }
 
     val fallbackSection = DesktopSection.defaultFor(
         connectedPlatform ?: DevicePlatform.ANDROID,
@@ -760,7 +778,7 @@ fun DevToolsDesktopApp(
                     onExamplesChange = { examples ->
                         deepLinkCatalogViewModel.editDraft { it.copy(examples = examples) }
                     },
-                    onFire = { url -> devicesViewModel.openDeepLink(selectedDeviceId, url) },
+                    onFire = fireDeepLink,
                     onDismiss = deepLinkCatalogViewModel::closeEditor,
                 )
 
@@ -781,16 +799,38 @@ fun DevToolsDesktopApp(
                     onDismiss = { selectedErrorForSheet = null },
                 )
 
-                val deepLinkHistory by devicesViewModel.deepLinkHistory.collectAsState()
+                val localDeepLinkHistory by devicesViewModel.deepLinkHistory.collectAsState()
+                val deviceDeepLinkHistory by devToolsViewModel.deepLinkHistory.collectAsState()
                 DeepLinkBuilderSideSheet(
                     visible = sideSheetHost.isOpen(SideSheetId.DeepLinkBuilder),
                     initialUrl = "",
-                    history = deepLinkHistory,
-                    onOpen = { url ->
-                        devicesViewModel.openDeepLink(selectedDeviceId, url)
+                    history = if (deviceKeepsDeepLinks) {
+                        deviceDeepLinkHistory.map { visit ->
+                            DeepLinkEntry(
+                                url = visit.url,
+                                timestamp = visit.openedAtMillis,
+                                label = deepLinkOriginLabel(visit.origin),
+                                error = visit.error,
+                            )
+                        }
+                    } else {
+                        localDeepLinkHistory
                     },
-                    onRemoveHistoryEntry = devicesViewModel::removeDeepLinkEntry,
-                    onClearHistory = devicesViewModel::clearDeepLinkHistory,
+                    onOpen = fireDeepLink,
+                    onRemoveHistoryEntry = { url ->
+                        if (deviceKeepsDeepLinks) {
+                            devToolsViewModel.removeDeepLink(url)
+                        } else {
+                            devicesViewModel.removeDeepLinkEntry(url)
+                        }
+                    },
+                    onClearHistory = {
+                        if (deviceKeepsDeepLinks) {
+                            devToolsViewModel.removeDeepLink(null)
+                        } else {
+                            devicesViewModel.clearDeepLinkHistory()
+                        }
+                    },
                     onOpenCatalog = {
                         sideSheetHost.close(SideSheetId.DeepLinkBuilder)
                         sideSheetHost.open(SideSheetId.DeepLinkCatalog)

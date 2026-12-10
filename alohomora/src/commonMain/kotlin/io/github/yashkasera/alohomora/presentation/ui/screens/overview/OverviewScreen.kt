@@ -1,5 +1,6 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.overview
 
+import io.github.yashkasera.alohomora.ui.icons.Link
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
@@ -159,6 +160,14 @@ internal val builtInModules = listOf(
         icon = Icons.ToggleLeft,
         isInverse = false,
         route = Routes.FeatureFlags,
+    ),
+    OverviewModule(
+        title = "Deep Links",
+        subtitle = "LINK TESTER",
+        iconBg = MaterialShapes.Cookie6Sided,
+        icon = Icons.Link,
+        isInverse = false,
+        route = Routes.DeepLinks,
     ),
     OverviewModule(
         title = "Config",

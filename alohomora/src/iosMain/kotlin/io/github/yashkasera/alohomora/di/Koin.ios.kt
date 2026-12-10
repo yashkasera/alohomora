@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.di
 
+import io.github.yashkasera.alohomora.deeplink.DeepLinkOpener
+import io.github.yashkasera.alohomora.deeplink.IosDeepLinkOpener
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.github.yashkasera.alohomora.data.db.AlohomoraDb
@@ -43,6 +45,7 @@ internal actual val platformModule = module {
     single<DevToolsCacheInspector> { RepositoryCacheInspector(get()) }
     single<DevToolsAppDatabaseProvider> { IosAppDatabaseProvider() }
     single { DevToolsTcpServer() }
+    single<DeepLinkOpener> { IosDeepLinkOpener() }
     single<DevToolsTrustStore> { IosTrustStore() }
     single<DebugConfigStore> { IosDebugConfigStore() }
     single { ShareManager() }

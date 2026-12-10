@@ -11,6 +11,7 @@ data class DeepLinkEntry(
     val url: String,
     val timestamp: Long,
     val label: String? = null,
+    val error: String? = null,
 )
 
 class DeepLinkHistoryStore {
