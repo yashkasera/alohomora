@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +59,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import io.github.yashkasera.alohomora.presentation.ui.components.ConsoleScaffold
 
 /** Discrete zoom steps for the waterfall mode. */
 private val ZoomSteps = listOf(1f, 2f, 4f)
@@ -86,7 +86,7 @@ internal fun TraceDetailsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lazyListState = rememberLazyListState()
 
-    Scaffold(
+    ConsoleScaffold(
         topBar = {
             AlohomoraTopBar(
                 // The root span name, which is data rather than a re-title of the section.

@@ -217,8 +217,16 @@ public final class io/github/yashkasera/alohomora/ui/components/AlohomoraTopBarK
 	public static final fun AlohomoraTopBar (Ljava/lang/String;Landroidx/compose/ui/Modifier;Ljava/lang/String;Lio/github/yashkasera/alohomora/ui/components/TopBarLayout;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class io/github/yashkasera/alohomora/ui/components/BottomInsetKt {
+	public static final fun getLocalBottomInset ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public final class io/github/yashkasera/alohomora/ui/components/CapturedBodyViewKt {
-	public static final fun CapturedBodyView (Lio/github/yashkasera/alohomora/common/CapturedBodyState;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/lazy/LazyListState;ZLandroidx/compose/runtime/Composer;II)V
+	public static final fun CapturedBodyView (Lio/github/yashkasera/alohomora/common/CapturedBodyState;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/lazy/LazyListState;ZLkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class io/github/yashkasera/alohomora/ui/components/CollapsingHeaderLayoutKt {
+	public static final fun CollapsingHeaderLayout (Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class io/github/yashkasera/alohomora/ui/components/ComposableSingletons$AlohomoraButtonGroupKt {
@@ -620,12 +628,12 @@ public final class io/github/yashkasera/alohomora/ui/components/jsoneditor/Token
 public final class io/github/yashkasera/alohomora/ui/components/jsonviewer/ComposableSingletons$JsonTreeViewKt {
 	public static final field INSTANCE Lio/github/yashkasera/alohomora/ui/components/jsonviewer/ComposableSingletons$JsonTreeViewKt;
 	public fun <init> ()V
-	public final fun getLambda$-1574905197$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$-301266678$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1731810070$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$694259039$io_github_yashkasera_alohomora_ui ()Lkotlin/jvm/functions/Function2;
 }
 
 public final class io/github/yashkasera/alohomora/ui/components/jsonviewer/JsonTreeViewKt {
-	public static final fun JsonTreeView (Ljava/lang/String;Landroidx/compose/foundation/lazy/LazyListState;Lkotlin/jvm/functions/Function1;ZLandroidx/compose/runtime/Composer;II)V
+	public static final fun JsonTreeView (Ljava/lang/String;Landroidx/compose/foundation/lazy/LazyListState;Lkotlin/jvm/functions/Function1;ZLkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class io/github/yashkasera/alohomora/ui/components/waterfall/TraceWaterfallKt {

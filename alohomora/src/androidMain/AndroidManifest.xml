@@ -20,7 +20,7 @@
       android:name=".DevToolsActivity"
       android:theme="@style/Theme.Alohomora.Console"
       android:excludeFromRecents="false"
-      android:windowSoftInputMode="adjustPan">
+      android:windowSoftInputMode="adjustResize">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />

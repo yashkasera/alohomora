@@ -49,9 +49,7 @@ internal fun OverviewHeader(
     onClose: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = MaterialTheme.dimens.margin.xl),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

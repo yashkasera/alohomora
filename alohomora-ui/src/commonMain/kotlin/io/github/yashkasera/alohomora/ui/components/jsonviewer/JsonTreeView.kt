@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.onPlaced
@@ -68,6 +69,7 @@ fun JsonTreeView(
     listState: LazyListState = rememberLazyListState(),
     parentContent: (LazyListScope.() -> Unit)? = null,
     selectAcrossScroll: Boolean = false,
+    onSearchFocused: () -> Unit = {},
 ) {
     // Keyed on `json`, and that key is load-bearing. Bare `remember` survives a change of argument in
     // the same composition slot, so reusing this viewer for a second payload — switching traffic
@@ -146,7 +148,8 @@ fun JsonTreeView(
                     ) {
                         AlohomoraSearchTextField(
                             modifier = Modifier.weight(1f)
-                                .padding(MaterialTheme.dimens.margin.sm),
+                                .padding(MaterialTheme.dimens.margin.sm)
+                                .onFocusChanged { if (it.hasFocus) onSearchFocused() },
                             query = query,
                             onQueryChange = {
                                 query = it

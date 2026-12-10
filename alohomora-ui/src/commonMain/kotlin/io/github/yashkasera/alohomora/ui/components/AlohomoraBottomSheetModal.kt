@@ -2,12 +2,15 @@ package io.github.yashkasera.alohomora.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +39,7 @@ object AlohomoraBottomSheetDefaults {
     val tonalElevation: Dp = 0.dp
 
     /** The default height for the drag handle. */
-    val dragHandleHeight: Dp = 24.dp
+    val dragHandleHeight: Dp = 4.dp
 
     /** The default width for the drag handle. */
     val dragHandleWidth: Dp = 32.dp
@@ -101,34 +104,14 @@ fun AlohomoraBottomSheetModal(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        // A tall sheet stops below the status bar instead of running under it with its grabber.
+        modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
         sheetState = sheetState,
         shape = shape,
         containerColor = containerColor,
         contentColor = contentColor,
         tonalElevation = tonalElevation,
-        dragHandle = {
-            if (dragHandle.visible) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(dragHandle.height)
-                        .padding(vertical = MaterialTheme.dimens.margin.md),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(dragHandle.width)
-                            .height(dragHandle.height)
-                            .background(
-                                color = dragHandle.color
-                                    ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(dragHandle.cornerRadius),
-                            ),
-                    )
-                }
-            }
-        },
+        dragHandle = { SheetDragHandle(dragHandle) },
     ) {
         Column(
             modifier = Modifier
@@ -160,34 +143,14 @@ fun AlohomoraBottomSheetModal(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        // A tall sheet stops below the status bar instead of running under it with its grabber.
+        modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
         sheetState = sheetState,
         shape = shape,
         containerColor = containerColor,
         contentColor = contentColor,
         tonalElevation = tonalElevation,
-        dragHandle = {
-            if (dragHandle.visible) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(dragHandle.height)
-                        .padding(vertical = MaterialTheme.dimens.margin.md),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(dragHandle.width)
-                            .height(dragHandle.height)
-                            .background(
-                                color = dragHandle.color
-                                    ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(dragHandle.cornerRadius),
-                            ),
-                    )
-                }
-            }
-        },
+        dragHandle = { SheetDragHandle(dragHandle) },
     ) {
         Column(
             modifier = Modifier
@@ -195,6 +158,25 @@ fun AlohomoraBottomSheetModal(
                 .padding(horizontal = horizontalPadding)
                 .padding(bottom = bottomPadding),
             content = content,
+        )
+    }
+}
+
+@Composable
+private fun SheetDragHandle(config: DragHandleConfig) {
+    if (!config.visible) return
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.dimens.margin.md),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(config.width)
+                .height(config.height)
+                .background(
+                    color = config.color ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    shape = RoundedCornerShape(config.cornerRadius),
+                ),
         )
     }
 }

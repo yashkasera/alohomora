@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -245,8 +244,7 @@ private fun ReplayScreenContent(
 
 /**
  * Sticky bottom Send bar. A `bottomBar` rather than a content overlay so the Scaffold reserves its
- * height — the field-heavy editor can never scroll beneath it — and `imePadding` keeps it riding
- * above the keyboard.
+ * height and the field-heavy editor can never scroll beneath it.
  */
 @Composable
 private fun SendBar(
@@ -261,7 +259,6 @@ private fun SendBar(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .navigationBarsPadding()
-            .imePadding()
             .padding(horizontal = MaterialTheme.dimens.margin.lg)
             .padding(vertical = MaterialTheme.dimens.margin.md),
     ) {
@@ -380,9 +377,6 @@ private fun EditorContent(
         modifier = modifier
             .testTag(AlohomoraTestTags.ReplaySheet.ROOT)
             .verticalScroll(rememberScrollState())
-            // A focused field rises above the keyboard rather than hiding under it — the Send bar
-            // is no longer the only part that reacts to the IME.
-            .imePadding()
             .padding(horizontal = MaterialTheme.dimens.margin.lg),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
     ) {

@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,13 +53,14 @@ import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
 import io.github.yashkasera.alohomora.ui.theme.dimens
 import org.koin.compose.viewmodel.koinViewModel
+import io.github.yashkasera.alohomora.presentation.ui.components.ConsoleScaffold
 
 @Composable
 internal fun DeepLinksScreen(onBackClick: () -> Unit) {
     val viewModel = koinViewModel<DeepLinksViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    Scaffold(
+    ConsoleScaffold(
         topBar = {
             AlohomoraTopBar(
                 title = "Deep Links",

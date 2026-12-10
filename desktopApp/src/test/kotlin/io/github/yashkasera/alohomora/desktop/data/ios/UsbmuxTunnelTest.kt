@@ -14,8 +14,8 @@ import kotlinx.coroutines.test.runTest
 /**
  * End-to-end verification of the usbmuxd tunnel against a real iOS device.
  *
- * Self-skips when no device is attached, so this is safe in CI — but when a device *is* present
- * it exercises the entire iOS transport for real: [UsbmuxClient.connect], the big-endian port
+ * Self-skips when no device is attached (the tunnel tests when none is on USB), so this is safe
+ * in CI — but when a device *is* present it exercises the entire iOS transport for real: [UsbmuxClient.connect], the big-endian port
  * encoding, and the [UsbmuxByteChannel] adapter that [io.github.yashkasera.alohomora.devtools.DevToolsSocket]
  * sits on.
  *
@@ -33,9 +33,14 @@ class UsbmuxTunnelTest {
     private fun firstDevice(): UsbmuxDevice? =
         if (!client.isAvailable()) null else client.listDevices().firstOrNull()
 
+    // A Wi-Fi Connect is a real TCP connect to the phone and can take up to 75 s to resolve,
+    // even for a listening port, so only a USB attachment gives these tests a fixed answer.
+    private fun firstUsbDevice(): UsbmuxDevice? =
+        if (!client.isAvailable()) null else client.listDevices().firstOrNull { it.isUsb }
+
     @Test
     fun `opens a tunnel to lockdownd and carries a full request-response`() = runTest {
-        val device = firstDevice() ?: return@runTest
+        val device = firstUsbDevice() ?: return@runTest
         val socketChannel = client.connect(device.deviceId, lockdowndPort)
         assertNotNull(
             socketChannel,
@@ -77,7 +82,7 @@ class UsbmuxTunnelTest {
 
     @Test
     fun `connect returns null when nothing listens on the requested port`() = runTest {
-        val device = firstDevice() ?: return@runTest
+        val device = firstUsbDevice() ?: return@runTest
 
         // Port 53999 is Alohomora's DevTools server. With the app not running, usbmuxd refuses,
         // and that must surface as null rather than a half-open channel. This is also the exact
@@ -111,7 +116,9 @@ class UsbmuxTunnelTest {
         // Physical hardware, so it must be IOS (not IOS_SIMULATOR) and must carry the numeric
         // usbmux handle — without it the launcher cannot open a tunnel and falls back to TCP.
         assertEquals(DevicePlatform.IOS, mapped.platform)
-        assertEquals(device.deviceId, mapped.usbmuxDeviceId)
+        val attachments = client.listDevices().filter { it.serialNumber == device.serialNumber }
+        val expected = attachments.firstOrNull { it.isUsb } ?: attachments.first()
+        assertEquals(expected.deviceId, mapped.usbmuxDeviceId)
 
         // And the transport chosen for it must actually be the tunnel.
         val target = DevToolsTarget.forDevice(mapped, host = "127.0.0.1", port = 53999)
@@ -120,7 +127,7 @@ class UsbmuxTunnelTest {
 
     @Test
     fun `a wrong byte order for the port would not reach lockdownd`() = runTest {
-        val device = firstDevice() ?: return@runTest
+        val device = firstUsbDevice() ?: return@runTest
 
         // 62078 = 0xF27E; byte-swapped it is 0x7EF2 = 32498. Nothing listens there, so this
         // pins the encoding: if the implementation ever stopped swapping, the test above would

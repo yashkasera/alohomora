@@ -18,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
@@ -42,12 +41,14 @@ import io.github.yashkasera.alohomora.ui.icons.Layers
 import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
 import io.github.yashkasera.alohomora.ui.theme.dimens
+import io.github.yashkasera.alohomora.presentation.ui.components.ConsoleScaffold
+import io.github.yashkasera.alohomora.ui.components.LocalBottomInset
 
 @Composable
 internal fun ConfigScreen(
     onBackClick: () -> Unit = {},
 ) {
-    Scaffold(
+    ConsoleScaffold(
         topBar = {
             AlohomoraTopBar(
                 title = "Config",
@@ -81,7 +82,7 @@ internal fun ConfigScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.huge))
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.huge + LocalBottomInset.current))
         }
     }
 }

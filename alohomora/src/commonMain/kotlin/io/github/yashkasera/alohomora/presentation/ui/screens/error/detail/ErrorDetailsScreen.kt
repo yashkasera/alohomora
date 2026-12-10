@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -52,6 +51,8 @@ import io.github.yashkasera.alohomora.ui.theme.AppTheme
 import io.github.yashkasera.alohomora.ui.theme.dimens
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import io.github.yashkasera.alohomora.presentation.ui.components.ConsoleScaffold
+import io.github.yashkasera.alohomora.ui.components.LocalBottomInset
 
 @Composable
 internal fun ErrorDetailsScreen(
@@ -62,7 +63,7 @@ internal fun ErrorDetailsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val clipboardCopy = rememberClipboardCopy()
 
-    Scaffold(
+    ConsoleScaffold(
         snackbarHost = { SnackbarHost(clipboardCopy.snackbarHostState) },
         topBar = {
             AlohomoraTopBar(
@@ -113,7 +114,7 @@ internal fun ErrorDetailsScreen(
                 AlohomoraCircularProgressIndicator(color = MaterialTheme.colorScheme.onSurface)
             }
         } else {
-            val error = state.error ?: return@Scaffold
+            val error = state.error ?: return@ConsoleScaffold
             ErrorDetailsContent(
                 error = error,
                 modifier = Modifier
@@ -143,7 +144,7 @@ private fun ErrorDetailsContent(
             stackTrace = error.stackTrace,
             modifier = Modifier.testTag(AlohomoraTestTags.ErrorDetails.STACK_TRACE),
         )
-        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg))
+        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.lg + LocalBottomInset.current))
     }
 }
 
