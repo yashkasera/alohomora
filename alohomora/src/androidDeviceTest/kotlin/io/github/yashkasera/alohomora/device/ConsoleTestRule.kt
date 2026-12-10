@@ -8,6 +8,7 @@ import io.github.yashkasera.alohomora.domain.repository.ErrorRepository
 import io.github.yashkasera.alohomora.domain.repository.EventsRepository
 import io.github.yashkasera.alohomora.domain.repository.SpanRepository
 import io.github.yashkasera.alohomora.domain.repository.TrafficRepository
+import io.github.yashkasera.alohomora.stall.StallWatchdogConfig
 import kotlinx.coroutines.runBlocking
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -56,6 +57,9 @@ class ConsoleTestRule : TestRule {
     /** Empties every store the console reads from. */
     fun reset() {
         AlohomoraImpl.setShakeToOpenEnabled(false)
+        // Launching a test Activity can stall main past the threshold, and the stall lands after the
+        // stores below are cleared. StallWatchdogDeviceTest re-arms it for itself.
+        AlohomoraImpl.setStallWatchdog(enabled = false, thresholdMillis = StallWatchdogConfig.DEFAULT_THRESHOLD_MILLIS)
         AlohomoraImpl.clearReplayHandler()
         AlohomoraImpl.clearAppDatabaseOverrides()
         // Back to the shipped redaction policy, so a test that opted out cannot leave the next one

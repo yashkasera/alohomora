@@ -19,11 +19,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import io.github.yashkasera.alohomora.common.DateUtils
 import io.github.yashkasera.alohomora.common.Event
 import io.github.yashkasera.alohomora.common.clampLines
 import io.github.yashkasera.alohomora.common.isCrashEvent
+import io.github.yashkasera.alohomora.common.isStallEvent
 import io.github.yashkasera.alohomora.common.prettyProperties
+import io.github.yashkasera.alohomora.common.stallSummary
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCardDefaults
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCodeBlock
@@ -39,13 +42,15 @@ fun LazyItemScope.EventItem(
     showProperties: Boolean,
     onClick: () -> Unit,
 ) {
-    val isFatal = event.isCrashEvent
+    val accent = when {
+        event.isCrashEvent -> MaterialTheme.alohomoraColors.fatal
+        event.isStallEvent -> MaterialTheme.alohomoraColors.warning
+        else -> null
+    }
     val viewedColors = rememberViewedStateColors(
         isViewed = event.isViewed,
-        unviewedTitleColor = if (isFatal) MaterialTheme.alohomoraColors.fatal
-        else MaterialTheme.colorScheme.onSurface,
-        viewedTitleColor = if (isFatal) MaterialTheme.alohomoraColors.fatal
-        else MaterialTheme.colorScheme.onSurfaceVariant,
+        unviewedTitleColor = accent ?: MaterialTheme.colorScheme.onSurface,
+        viewedTitleColor = accent ?: MaterialTheme.colorScheme.onSurfaceVariant,
     )
     AlohomoraCard(
         modifier = Modifier
@@ -58,12 +63,12 @@ fun LazyItemScope.EventItem(
         onClick = onClick,
     ) {
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            if (isFatal) {
+            if (accent != null) {
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
                         .width(MaterialTheme.dimens.stroke.medium)
-                        .background(MaterialTheme.alohomoraColors.fatal),
+                        .background(accent),
                 )
             }
             Column(
@@ -92,6 +97,17 @@ fun LazyItemScope.EventItem(
                     )
                 }
 
+                val stallSummary = remember(event.id, event.time) { event.stallSummary() }
+                if (!showProperties && stallSummary != null) {
+                    Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
+                    Text(
+                        text = stallSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (showProperties) {
                     Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
 

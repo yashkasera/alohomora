@@ -35,19 +35,36 @@ internal actual fun openConsoleInternal() {
  */
 internal object AndroidShakeToOpen {
 
-    private var registered = false
+    private var sensorManager: SensorManager? = null
+    private var accelerometer: Sensor? = null
+    private var detector: ShakeDetector? = null
+    private var listening = false
 
+    @Synchronized
     fun install(context: Context) {
-        if (registered) return
-        val sensorManager =
-            context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+        if (detector != null) return
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
         // No accelerometer (rare, some emulators): shake is simply unavailable, not an error.
-        val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
+        accelerometer = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
+        sensorManager = manager
+        detector = ShakeDetector { launchConsole(context) }
+        sync()
+    }
 
-        val detector = ShakeDetector { launchConsole(context) }
-        // SENSOR_DELAY_UI is fast enough to feel a shake without the battery cost of the game rate.
-        sensorManager.registerListener(detector, accelerometer, SensorManager.SENSOR_DELAY_UI)
-        registered = true
+    // Listens only while an Activity is started. The listener wakes main ~16 times a second, and in
+    // the background Android 10+ refuses the console launch anyway.
+    @Synchronized
+    fun sync() {
+        val manager = sensorManager ?: return
+        val listener = detector ?: return
+        val wanted = ActivityTracker.hasStartedActivity
+        if (wanted && !listening) {
+            // SENSOR_DELAY_UI is fast enough to feel a shake without the battery cost of the game rate.
+            listening = manager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_UI)
+        } else if (!wanted && listening) {
+            manager.unregisterListener(listener)
+            listening = false
+        }
     }
 
     private fun launchConsole(context: Context) {
