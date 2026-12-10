@@ -1,5 +1,7 @@
 package io.github.yashkasera.alohomora.desktop.presentation.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -489,7 +491,7 @@ private fun LauncherContent(
 // region Device Selection
 
 @Composable
-private fun DeviceSelectContent(
+internal fun DeviceSelectContent(
     onlineDevices: List<DeviceUi>,
     selectedDeviceId: String?,
     selectedDevice: DeviceUi?,
@@ -509,9 +511,10 @@ private fun DeviceSelectContent(
         modifier = Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xxl),
     ) {
-        // Left column — branding + connection config
+        // Left column — branding + connection config. Scrolls because at the 560 px minimum height the
+        // connect error below the form was clipped with no way to read it.
         Column(
-            modifier = Modifier.weight(0.4f).fillMaxHeight(),
+            modifier = Modifier.weight(0.4f).fillMaxHeight().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.lg),
         ) {
             Surface(
@@ -653,8 +656,6 @@ private fun DeviceSelectContent(
                     }
                 }
             }
-
-            Spacer(Modifier.weight(1f))
         }
 
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
