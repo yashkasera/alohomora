@@ -1,5 +1,8 @@
 package io.github.yashkasera.alohomora.desktop.data.config
 
+import io.github.yashkasera.alohomora.desktop.data.local.writeTextAtomically
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import io.github.yashkasera.alohomora.desktop.domain.config.ConfigKind
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -42,18 +45,18 @@ class LocalConfigStore(
         }
     }
 
-    suspend fun <T> save(kind: ConfigKind<T>, item: T): Unit = withContext(Dispatchers.IO) {
+    suspend fun <T> save(kind: ConfigKind<T>, item: T): Unit = withContext(Dispatchers.IO) { writeLock.withLock {
         val group = kind.subDirOf(item)?.let { slug(it) }
         val dir = (if (group != null) File(kindDir(kind), group) else kindDir(kind)).apply { mkdirs() }
         val id = kind.idOf(item)
         // Overwrite the artifact's existing file (preserving its original slug) rather than creating a
         // second file on rename — the id is authority, the filename is cosmetic.
         val target = findFileById(kind, id) ?: uniqueFile(dir, slug(kind.nameOf(item)))
-        target.writeText(json.encodeToString(kind.serializer, item))
-    }
+        target.writeTextAtomically(json.encodeToString(kind.serializer, item))
+    } }
 
     suspend fun <T> delete(kind: ConfigKind<T>, id: String): Unit = withContext(Dispatchers.IO) {
-        findFileById(kind, id)?.delete()
+        writeLock.withLock { findFileById(kind, id)?.delete() }
     }
 
     /** The artifact file's last-modified time, or 0 if absent — the source of "when" for LOCAL. */
@@ -79,6 +82,10 @@ class LocalConfigStore(
     }
 
     companion object {
+        // Shared by every instance: each device window builds its own store over the same files, and
+        // two saves resolving the target at once could both pick a fresh name for one artifact.
+        private val writeLock = Mutex()
+
         fun defaultBaseDir(): File = File(System.getProperty("user.home"), ".alohomora/local")
     }
 }

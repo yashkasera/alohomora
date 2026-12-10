@@ -316,7 +316,9 @@ class NetworkRulesViewModel(
 
     fun close() {
         val session = _currentSession.value
-        if (session != null) {
+        // Only a pending edit is saved. Saving unconditionally let a stale window overwrite, on close,
+        // the edits another window had already saved to the same mock set.
+        if (session != null && autoSaveJob?.isActive == true) {
             autoSaveJob?.cancel()
             val updated = session.copy(
                 rules = _mockRules.value,
