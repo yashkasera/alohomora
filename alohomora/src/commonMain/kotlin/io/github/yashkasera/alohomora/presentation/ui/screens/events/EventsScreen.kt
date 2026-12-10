@@ -68,6 +68,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.koin.compose.viewmodel.koinViewModel
 import io.github.yashkasera.alohomora.presentation.ui.components.ConsoleScaffold
+import io.github.yashkasera.alohomora.presentation.ui.components.NoMatchesState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,7 +81,7 @@ internal fun EventsScreen(onBackClick: () -> Unit) {
         topBar = {
             AlohomoraTopBar(
                 title = "Events",
-                subtitle = if (state.events.isEmpty()) null else countLabel(state.totalCount, "event").uppercase(),
+                subtitle = if (!state.hasAny) null else countLabel(state.totalCount, "event").uppercase(),
                 navigationIcon = {
                     AlohomoraIconButton(
                         onClick = onBackClick,
@@ -99,7 +100,7 @@ internal fun EventsScreen(onBackClick: () -> Unit) {
                             contentDescription = if (state.showProperties) "Collapse properties" else "Expand properties",
                         )
                     }
-                    if (state.events.isNotEmpty()) {
+                    if (state.hasAny) {
                         AlohomoraIconButton(
                             onClick = viewModel::showClearConfirmation,
                             modifier = Modifier.testTag(AlohomoraTestTags.Chrome.CLEAR_ALL),
@@ -116,12 +117,21 @@ internal fun EventsScreen(onBackClick: () -> Unit) {
                 query = state.searchQuery,
                 onQueryChange = viewModel::onSearchQueryChange,
             )
-            EventsList(
-                events = state.events,
-                showProperties = state.showProperties,
-                onEventClick = viewModel::onEventClick,
-                onLoadMore = viewModel::loadMore,
-            )
+            if (!state.loaded) {
+                // Nothing until the first query answers.
+            } else if (state.events.isEmpty() && state.searchQuery.isNotBlank()) {
+                NoMatchesState(
+                    title = "No Matching Events",
+                    onClearFilters = { viewModel.onSearchQueryChange("") },
+                )
+            } else {
+                EventsList(
+                    events = state.events,
+                    showProperties = state.showProperties,
+                    onEventClick = viewModel::onEventClick,
+                    onLoadMore = viewModel::loadMore,
+                )
+            }
         }
 
         state.selectedEvent?.let { event ->

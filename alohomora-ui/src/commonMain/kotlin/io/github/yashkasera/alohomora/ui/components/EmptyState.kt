@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -51,7 +52,9 @@ fun EmptyState(
     Box(
         modifier = Modifier.fillMaxSize().testTag(AlohomoraTestTags.Chrome.EMPTY_STATE)
             .then(modifier),
-        contentAlignment = Alignment.Center,
+        // Above true centre: the box starts under the search field and chips, so dead centre of it
+        // landed visibly low on the screen.
+        contentAlignment = BiasAlignment(horizontalBias = 0f, verticalBias = -0.3f),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

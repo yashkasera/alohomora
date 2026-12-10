@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
@@ -123,7 +124,9 @@ fun AlohomoraTextField(
                     else
                         MaterialTheme.colorScheme.onSurfaceVariant,
             ),
-            keyboardOptions = keyboardOptions,
+            // Console fields hold URLs, SQL, JSON and keys: iOS autocorrect rewrote "nosuchscheme://x"
+            // into "no such scheme://x". A caller that sets either option keeps its own.
+            keyboardOptions = CodeKeyboardOptions.merge(keyboardOptions),
             keyboardActions = keyboardActions,
             visualTransformation = visualTransformation,
             interactionSource = interactionSource,
@@ -278,3 +281,8 @@ private fun AlohomoraTextFieldsPreview() {
         }
     }
 }
+
+internal val CodeKeyboardOptions = KeyboardOptions(
+    capitalization = KeyboardCapitalization.None,
+    autoCorrectEnabled = false,
+)

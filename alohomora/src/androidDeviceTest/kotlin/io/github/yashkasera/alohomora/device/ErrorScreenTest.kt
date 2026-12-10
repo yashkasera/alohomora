@@ -34,6 +34,7 @@ class ErrorScreenTest {
     fun emptyStateWhenNothingRecorded() {
         compose.launchConsole(Routes.Error)
 
+        compose.awaitTag(Chrome.EMPTY_STATE)
         compose.onNodeWithTag(Chrome.EMPTY_STATE).assertIsDisplayed()
         compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE).assertTextContains("No Errors Recorded")
     }

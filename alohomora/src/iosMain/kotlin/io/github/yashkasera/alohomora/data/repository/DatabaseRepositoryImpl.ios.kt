@@ -133,13 +133,14 @@ internal actual suspend fun PlatformDatabaseAccessor.executeQuery(
 ): QueryResult {
     return withConnection(
         databasePath,
-        {
+        { error ->
+            // SQLite's own message ("no such table: x"); the open failure lands here too.
             QueryResult(
                 data = TableData(emptyList(), emptyList()),
                 executionTimeMs = 0,
                 rowsAffected = 0,
                 success = false,
-                errorMessage = "Could not open database",
+                errorMessage = error.message ?: "Could not run query",
             )
         },
     ) { connection ->
@@ -204,7 +205,7 @@ private fun readColumnValue(statement: androidx.sqlite.SQLiteStatement, index: I
 
 private inline fun <T> withConnection(
     path: String,
-    onFailure: () -> T,
+    onFailure: (Exception) -> T,
     block: (SQLiteConnection) -> T,
 ): T {
     var connection: SQLiteConnection? = null
@@ -213,7 +214,7 @@ private inline fun <T> withConnection(
         block(connection)
     } catch (e: Exception) {
         println("[Alohomora] Failed to access database at $path: ${e.message}")
-        onFailure()
+        onFailure(e)
     } finally {
         runCatching { connection?.close() }
     }

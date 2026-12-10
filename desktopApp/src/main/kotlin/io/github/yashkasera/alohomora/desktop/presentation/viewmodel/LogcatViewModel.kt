@@ -17,6 +17,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -32,6 +33,10 @@ class LogcatViewModel(
     private var logcatJob: Job? = null
 
     private val _filterState = MutableStateFlow(LogcatFilterState())
+
+    // The filter fields read this, not uiState: uiState is rebuilt on Dispatchers.IO after a filter pass
+    // over every entry, and a keystroke typed before that echo lands is applied to stale text and lost.
+    val filterState: StateFlow<LogcatFilterState> = _filterState.asStateFlow()
     private val _running = MutableStateFlow(false)
     private val _error = MutableStateFlow<String?>(null)
     private val _selectedDeviceId = MutableStateFlow<String?>(null)

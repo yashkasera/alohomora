@@ -57,14 +57,6 @@ class ConfigAndGitHistoryE2ETest : ShowcaseE2ETest() {
         ).assertExists()
     }
 
-    /** `ConfigScreen` renders this section inside `Alohomora.config?.let`, so it is a null check. */
-    @Test
-    fun theEnvironmentSectionIsRenderedBecauseAConfigWasDiscovered() {
-        openConfig()
-
-        compose.onNodeWithTag(Config.ENVIRONMENT).assertIsDisplayed()
-    }
-
     @Test
     fun gitHistoryListsTheCommitsEmbeddedAtBuildTime() {
         openGitHistory()

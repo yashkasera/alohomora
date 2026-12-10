@@ -75,13 +75,6 @@ class ConfigAndGitHistoryTest {
     }
 
     @Test
-    fun theEnvironmentSectionIsAbsentWithoutAConfig() {
-        compose.launchConsole(Routes.Config)
-
-        compose.onNodeWithTag(Config.ENVIRONMENT).assertDoesNotExist()
-    }
-
-    @Test
     fun gitHistoryRendersItsEmptyState() {
         compose.launchConsole(Routes.GitHistory)
 

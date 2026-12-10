@@ -27,8 +27,10 @@ internal class DeepLinkStore(
     /** Opens [url] on this device and records it, failure included. Returns the error, if any. */
     suspend fun open(url: String, origin: String = DeepLinkOrigin.PHONE): String? {
         val trimmed = url.trim()
-        val error = deepLinkProblem(trimmed) ?: opener.open(trimmed)
-        if (trimmed.isNotEmpty()) record(trimmed, origin, error)
+        // A link that is not one never reached the OS, so it is not history; an unhandled one is.
+        deepLinkProblem(trimmed)?.let { return it }
+        val error = opener.open(trimmed)
+        record(trimmed, origin, error)
         return error
     }
 

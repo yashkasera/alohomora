@@ -46,6 +46,7 @@ fun LogcatPanel(
 ) {
     val error by devicesViewModel.error.collectAsState()
     val uiState by logcatViewModel.uiState.collectAsState()
+    val filterState by logcatViewModel.filterState.collectAsState()
 
     LaunchedEffect(selectedDeviceId) {
         logcatViewModel.setSelectedDevice(selectedDeviceId)
@@ -56,7 +57,7 @@ fun LogcatPanel(
 
     LaunchedEffect(buildInfo?.packageName) {
         val pkg = buildInfo?.packageName
-        if (!pkg.isNullOrBlank() && uiState.filterState.packageName.isBlank()) {
+        if (!pkg.isNullOrBlank() && filterState.packageName.isBlank()) {
             logcatViewModel.updatePackageName(pkg)
         }
     }
@@ -133,7 +134,7 @@ fun LogcatPanel(
             }
 
             LogcatFilters(
-                filterState = uiState.filterState,
+                filterState = filterState,
                 availableTags = uiState.availableTags,
                 onToggleLevel = logcatViewModel::toggleLevel,
                 onTagFilterChange = logcatViewModel::updateTagFilter,

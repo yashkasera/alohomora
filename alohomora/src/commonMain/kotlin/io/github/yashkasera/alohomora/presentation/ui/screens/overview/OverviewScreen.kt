@@ -155,7 +155,8 @@ internal val builtInModules = listOf(
     OverviewModule(
         title = "Feature Flags",
         // Not "config": Config is the build-metadata module right beside this card.
-        subtitle = "RUNTIME TOGGLES",
+        // The console reads flags; it cannot flip them, so "toggles" promised too much.
+        subtitle = "CURRENT VALUES",
         iconBg = MaterialShapes.Bun,
         icon = Icons.ToggleLeft,
         isInverse = false,
@@ -192,6 +193,8 @@ internal fun OverviewState.countFor(route: Routes): Long? = when (route) {
     Routes.Traffic -> trafficCount
     Routes.Error -> errorCount
     Routes.Events -> eventCount
+    Routes.Traces -> traceCount
+    Routes.DeepLinks -> deepLinkCount
     else -> null
 }
 

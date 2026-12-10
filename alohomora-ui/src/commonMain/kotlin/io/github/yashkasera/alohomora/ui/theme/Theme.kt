@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -21,6 +22,9 @@ fun AppTheme(
     content: @Composable () -> Unit,
 ) {
     val ownedState = remember { mutableStateOf(initialIsDark) }
+    // Seeding alone froze the console in whatever mode the system had when it opened. A caller that
+    // owns the choice (the desktop toggle) passes isDarkState and is never overridden here.
+    LaunchedEffect(initialIsDark) { ownedState.value = initialIsDark }
     val effectiveState = isDarkState ?: ownedState
     val isDark by effectiveState
     val theme = AlohomoraThemes.forId(themeId, isDark)

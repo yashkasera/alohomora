@@ -29,9 +29,9 @@ import kotlinx.coroutines.flow.emptyFlow
  * Typing into the Logcat filter row — three fields at once, each reaching its own filter.
  *
  * **This does not pin the caret bug**, and that is worth stating rather than implying: it passes with and
- * without the fix in `AlohomoraTextField`. `LogcatViewModel.uiState` is one `combine(...).stateIn` hop, while
- * `EventsViewModel` adds a second by deriving from an already-shared `indexed` flow — and only the two-hop lag
- * reproduces a lost caret in a test harness. [SearchFieldTypingTest] is the one that fails without the fix.
+ * without the fix in `AlohomoraTextField`, because the fields read `LogcatViewModel.filterState` directly, with no
+ * dispatcher hop. [SearchFieldTypingTest] is the one that fails without the fix. Reading `uiState` instead, which
+ * is rebuilt on Dispatchers.IO, dropped keystrokes here on a slow CI runner.
  *
  * What this does cover, which nothing else does: three text fields side by side, so a caret or a value leaking
  * between them would show up here.
@@ -79,8 +79,9 @@ class LogcatFilterTypingTest {
         setContent {
             AppTheme {
                 val uiState by vm.uiState.collectAsState()
+                val filterState by vm.filterState.collectAsState()
                 LogcatFilters(
-                    filterState = uiState.filterState,
+                    filterState = filterState,
                     availableTags = uiState.availableTags,
                     onToggleLevel = vm::toggleLevel,
                     onTagFilterChange = vm::updateTagFilter,
@@ -97,21 +98,21 @@ class LogcatFilterTypingTest {
     fun `the search field keeps typed order`() = runFilters { vm ->
         typeInto(index = SEARCH_FIELD, text = "crash")
 
-        assertEquals("crash", vm.uiState.value.filterState.searchQuery)
+        assertEquals("crash", vm.filterState.value.searchQuery)
     }
 
     @Test
     fun `the tag field keeps typed order`() = runFilters { vm ->
         typeInto(index = TAG_FIELD, text = "OkHttp")
 
-        assertEquals("OkHttp", vm.uiState.value.filterState.tagFilter)
+        assertEquals("OkHttp", vm.filterState.value.tagFilter)
     }
 
     @Test
     fun `the package field keeps typed order`() = runFilters { vm ->
         typeInto(index = PACKAGE_FIELD, text = "com.example")
 
-        assertEquals("com.example", vm.uiState.value.filterState.packageName)
+        assertEquals("com.example", vm.filterState.value.packageName)
     }
 
     @Test
@@ -120,9 +121,9 @@ class LogcatFilterTypingTest {
         typeInto(index = SEARCH_FIELD, text = "xyz")
 
         // Each field remembers its own caret; a shared one would splice these together.
-        assertEquals("abc", vm.uiState.value.filterState.tagFilter)
-        assertEquals("xyz", vm.uiState.value.filterState.searchQuery)
-        assertEquals("", vm.uiState.value.filterState.packageName)
+        assertEquals("abc", vm.filterState.value.tagFilter)
+        assertEquals("xyz", vm.filterState.value.searchQuery)
+        assertEquals("", vm.filterState.value.packageName)
     }
 
     private companion object {

@@ -24,6 +24,8 @@ internal data class ErrorState(
     /** Every error matching the search, loaded or not — what the subtitle reports. */
     val totalCount: Long = 0,
     val searchQuery: String = "",
+    /** False until the first query answers, so an empty list is not yet shown as "no data". */
+    val loaded: Boolean = false,
 )
 
 internal class ErrorViewModel(
@@ -48,6 +50,7 @@ internal class ErrorViewModel(
             errors = errors,
             totalCount = total,
             searchQuery = query,
+            loaded = true,
         )
     }.stateIn(
         scope = viewModelScope,

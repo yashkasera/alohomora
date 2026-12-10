@@ -69,6 +69,11 @@ internal class FeatureFlagsViewModel(
         searchQuery.value = query
     }
 
+    fun clearFilters() {
+        searchQuery.value = ""
+        selectedSource.value = null
+    }
+
     fun onSourceSelected(source: String?) {
         selectedSource.value = if (selectedSource.value == source) null else source
     }

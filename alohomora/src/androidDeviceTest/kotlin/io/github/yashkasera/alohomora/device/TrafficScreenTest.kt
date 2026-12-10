@@ -29,6 +29,7 @@ class TrafficScreenTest {
     fun emptyStateWhenNothingCaptured() {
         compose.launchConsole(Routes.Traffic)
 
+        compose.awaitTag(Chrome.EMPTY_STATE)
         compose.onNodeWithTag(Chrome.EMPTY_STATE).assertIsDisplayed()
         compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE)
             .assertTextContains("No Network Requests")
@@ -110,6 +111,19 @@ class TrafficScreenTest {
         compose.onNodeWithTag(Traffic.item("server-error")).assertIsDisplayed()
         compose.onNodeWithTag(Traffic.item("ok")).assertDoesNotExist()
         compose.onNodeWithTag(Chrome.TOP_BAR_SUBTITLE).assertTextContains("1 REQUEST")
+    }
+
+    @Test
+    fun failedFilterWithNoFailuresSaysNoMatchesAndKeepsTheCount() {
+        console.seedTraffic(traffic(id = "ok", status = 200, index = 0))
+
+        compose.launchConsole(Routes.Traffic)
+        compose.onNodeWithTag(Traffic.FAILED_FILTER).performClick()
+        compose.awaitTag(Chrome.EMPTY_STATE)
+
+        compose.onNodeWithTag(Chrome.EMPTY_STATE_TITLE).assertTextContains("No Matching Requests")
+        compose.onNodeWithTag(Chrome.TOP_BAR_SUBTITLE).assertTextContains("0 REQUESTS")
+        compose.onNodeWithTag(Chrome.CLEAR_ALL).assertIsDisplayed()
     }
 
     @Test

@@ -45,6 +45,19 @@ class DeepLinksScreenTest {
     }
 
     @Test
+    fun aLinkThatFailsValidationIsNotRecorded() {
+        compose.launchConsole(Routes.DeepLinks)
+
+        compose.onTextFieldIn(DeepLinks.INPUT).performTextInput("home/feed")
+        compose.onNodeWithTag(DeepLinks.OPEN).performClick()
+
+        compose.waitUntil {
+            compose.onAllNodesWithText("Include a scheme, e.g. app://path").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(DeepLinks.visit("home/feed")).assertDoesNotExist()
+    }
+
+    @Test
     fun aLinkRecordedFromTheDesktopIsListedWithItsOrigin() {
         runBlocking { store.record("app://from-desktop", DeepLinkOrigin.DESKTOP) }
 

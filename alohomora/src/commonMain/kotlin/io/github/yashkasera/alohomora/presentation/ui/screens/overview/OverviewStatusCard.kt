@@ -117,7 +117,7 @@ internal fun OverviewStatusCard(
                             DevConnectionStatus.AwaitingAuth -> ConnectionDotState.Reconnecting
                             DevConnectionStatus.Disconnected,
                             DevConnectionStatus.Off,
-                                -> ConnectionDotState.Disconnected
+                                -> ConnectionDotState.Idle
                         },
                         modifier = Modifier.testTag(AlohomoraTestTags.Overview.STATUS_DOT),
                     )

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yashkasera.alohomora.common.FeatureFlag
+import io.github.yashkasera.alohomora.presentation.ui.components.NoMatchesState
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilterChip
@@ -50,7 +51,6 @@ import io.github.yashkasera.alohomora.ui.components.ScrollToTopButton
 import io.github.yashkasera.alohomora.ui.components.fabClearanceItem
 import io.github.yashkasera.alohomora.ui.icons.ArrowLeft
 import io.github.yashkasera.alohomora.ui.icons.Icons
-import io.github.yashkasera.alohomora.ui.icons.Search
 import io.github.yashkasera.alohomora.ui.icons.SlidersHorizontal
 import io.github.yashkasera.alohomora.ui.icons.ToggleLeft
 import io.github.yashkasera.alohomora.ui.icons.ToggleRight
@@ -72,7 +72,7 @@ internal fun FeatureFlagsScreen(
         topBar = {
             AlohomoraTopBar(
                 title = "Feature Flags",
-                subtitle = "RUNTIME TOGGLES",
+                subtitle = countLabel(state.totalCount, "flag").uppercase(),
                 navigationIcon = {
                     AlohomoraIconButton(
                         onClick = onBackClick,
@@ -140,11 +140,7 @@ internal fun FeatureFlagsScreen(
                     subtitle = "Use Alohomora.recordFeatureFlag() to push flags",
                 )
             } else if (state.filteredFlags.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Search,
-                    title = "No Results",
-                    subtitle = "Try adjusting your search query",
-                )
+                NoMatchesState(title = "No Matching Flags", onClearFilters = viewModel::clearFilters)
             } else {
                 FeatureFlagsList(flags = state.filteredFlags)
             }
@@ -268,7 +264,8 @@ private fun FeatureFlagItem(
                         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xs),
                         verticalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.xs),
                     ) {
-                        flag.type?.let { type -> AlohomoraChip(label = type) }
+                        // Hosts pass enum names ("REMOTE_CONFIG"); the source chip beside it is already prose.
+                        flag.type?.let { type -> AlohomoraChip(label = type.replace('_', ' ')) }
                         flag.source?.let { source -> AlohomoraChip(label = source) }
                     }
                 }

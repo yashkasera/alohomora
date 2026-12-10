@@ -37,6 +37,7 @@ import io.github.yashkasera.alohomora.common.TrafficEntry
 import io.github.yashkasera.alohomora.common.formatByteCount
 import io.github.yashkasera.alohomora.common.formatDuration
 import io.github.yashkasera.alohomora.presentation.ui.components.LoadMoreNearEnd
+import io.github.yashkasera.alohomora.presentation.ui.components.NoMatchesState
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCardDefaults
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilterChip
@@ -80,7 +81,15 @@ internal fun TrafficScreen(
             TrafficTopBar(onBackClick, state, viewModel)
         },
     ) { padding ->
-        if (state.calls.isEmpty()) {
+        if (!state.loaded) {
+            // Nothing until the first query answers.
+        } else if (state.calls.isEmpty() && state.isFiltered) {
+            NoMatchesState(
+                title = "No Matching Requests",
+                onClearFilters = viewModel::clearFilters,
+                modifier = Modifier.padding(padding),
+            )
+        } else if (state.calls.isEmpty()) {
             EmptyState(
                 icon = Icons.ArrowLeftRight,
                 title = "No Network Requests",
@@ -139,7 +148,7 @@ private fun TrafficTopBar(
     Column {
         AlohomoraTopBar(
             title = "Traffic",
-            subtitle = if (state.calls.isEmpty()) null else countLabel(state.totalCount, "request").uppercase(),
+            subtitle = if (!state.hasAny) null else countLabel(state.totalCount, "request").uppercase(),
             navigationIcon = {
                 AlohomoraIconButton(
                     onClick = onBackClick,
@@ -149,7 +158,7 @@ private fun TrafficTopBar(
                 }
             },
             actions = {
-                if (state.calls.isNotEmpty()) {
+                if (state.hasAny) {
                     AlohomoraIconButton(
                         onClick = viewModel::showClearConfirmation,
                         modifier = Modifier.testTag(AlohomoraTestTags.Chrome.CLEAR_ALL),

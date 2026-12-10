@@ -31,6 +31,9 @@ enum class ConnectionDotState {
     Connected,
     Disconnected,
     Reconnecting,
+
+    // Nothing is wrong, nothing is connected: a server waiting for a client. Red read as a fault.
+    Idle,
 }
 
 /**
@@ -49,6 +52,7 @@ fun ConnectionStatusDot(
         ConnectionDotState.Connected -> MaterialTheme.alohomoraColors.success
         ConnectionDotState.Disconnected -> MaterialTheme.colorScheme.error
         ConnectionDotState.Reconnecting -> MaterialTheme.alohomoraColors.warning
+        ConnectionDotState.Idle -> MaterialTheme.colorScheme.outline
     }
 
     Box(modifier = modifier) {
@@ -108,6 +112,7 @@ private fun ConnectionStatusDotPreview() {
                 ConnectionStatusDot(state = ConnectionDotState.Connected)
                 ConnectionStatusDot(state = ConnectionDotState.Reconnecting)
                 ConnectionStatusDot(state = ConnectionDotState.Disconnected)
+                ConnectionStatusDot(state = ConnectionDotState.Idle)
             }
         }
     }

@@ -29,10 +29,15 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,17 +45,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.yashkasera.alohomora.common.DatabaseInfo
 import io.github.yashkasera.alohomora.common.TableData
 import io.github.yashkasera.alohomora.common.TableSchema
+import io.github.yashkasera.alohomora.common.countLabel
+import io.github.yashkasera.alohomora.presentation.ui.components.KeyValueDetailsSheet
 import io.github.yashkasera.alohomora.ui.components.AlohomoraChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCodeBlock
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilledButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraFilterChip
 import io.github.yashkasera.alohomora.ui.components.AlohomoraHorizontalDivider
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
+import io.github.yashkasera.alohomora.ui.components.AlohomoraLoadingIndicator
 import io.github.yashkasera.alohomora.ui.components.AlohomoraPrimaryTabRow
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTab
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTable
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTextField
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTopBar
+import io.github.yashkasera.alohomora.ui.components.CollapsingHeaderLayout
 import io.github.yashkasera.alohomora.ui.components.EmptyState
 import io.github.yashkasera.alohomora.ui.components.TableColumn
 import io.github.yashkasera.alohomora.ui.icons.ArrowLeft
@@ -68,12 +77,15 @@ import io.github.yashkasera.alohomora.ui.theme.dimens
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
+private const val QUERY_TAB = 1
+
 @Composable
 internal fun DatabaseScreen(
     onBackClick: () -> Unit,
     viewModel: DatabaseViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var queryEditing by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -94,50 +106,59 @@ internal fun DatabaseScreen(
             )
         },
     ) { paddingValues ->
-        Column(
+        // The picker and chips used to hold about 45% of the screen for good; now scrolling the
+        // table pushes them off first.
+        CollapsingHeaderLayout(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(horizontal = MaterialTheme.dimens.margin.xl),
+            header = {
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
+
+                // While typing SQL the picker and chips give their height to the editor: with the
+                // keyboard up they left the editor 0dp, so the query was typed blind.
+                if (!(queryEditing && state.currentTab == QUERY_TAB)) {
+                    DatabaseSelector(
+                        selectedDatabase = state.selectedDatabase,
+                        onClick = { viewModel.toggleDatabaseSelector(true) },
+                    )
+
+                    Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+
+                    TablesSection(
+                        tables = state.tables,
+                        selectedTable = state.selectedTable,
+                        onTableSelected = { viewModel.selectTable(it) },
+                    )
+                }
+
+                // Above the tabs rather than inside one: a failure to list databases or tables leaves
+                // every tab empty, and on its own the empty state reads as "this table has no rows".
+                state.error?.let { message ->
+                    Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+                    ErrorMessage(
+                        message = message,
+                        modifier = Modifier.testTag(AlohomoraTestTags.Database.LOAD_ERROR),
+                    )
+                }
+            },
         ) {
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
-
-            DatabaseSelector(
-                selectedDatabase = state.selectedDatabase,
-                onClick = { viewModel.toggleDatabaseSelector(true) },
-            )
-
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-
-            TablesSection(
-                tables = state.tables,
-                selectedTable = state.selectedTable,
-                onTableSelected = { viewModel.selectTable(it) },
-            )
-
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-
-            // Above the tabs rather than inside one: a failure to list databases or tables leaves
-            // every tab empty, and on its own the empty state reads as "this table has no rows".
-            state.error?.let { message ->
-                ErrorMessage(
-                    message = message,
-                    modifier = Modifier.testTag(AlohomoraTestTags.Database.LOAD_ERROR),
-                )
-                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
-            }
-
             TabsWithContent(
                 currentTab = state.currentTab,
                 onTabSelected = { viewModel.selectTab(it) },
                 queryText = state.queryText,
                 onQueryTextChanged = { viewModel.updateQueryText(it) },
                 onRunQuery = { viewModel.executeQuery() },
+                queryEditing = queryEditing,
+                onQueryEditingChange = { queryEditing = it },
                 queryResults = state.queryResults,
                 queryStatus = state.queryStatus,
                 queryError = state.queryError,
                 tableData = state.tableData,
                 tableSchema = state.tableSchema,
+                isLoadingTableData = state.isLoadingTableData,
+                isLoadingSchema = state.isLoadingSchema,
             )
         }
 
@@ -255,11 +276,15 @@ private fun TabsWithContent(
     queryText: String,
     onQueryTextChanged: (String) -> Unit,
     onRunQuery: () -> Unit,
+    queryEditing: Boolean,
+    onQueryEditingChange: (Boolean) -> Unit,
     queryResults: TableData?,
     queryStatus: QueryStatus?,
     queryError: String?,
     tableData: TableData?,
     tableSchema: TableSchema?,
+    isLoadingTableData: Boolean,
+    isLoadingSchema: Boolean,
 ) {
     val tabs = listOf("BROWSE", "QUERY", "SCHEMA")
     val pagerState = rememberPagerState(initialPage = currentTab, pageCount = { tabs.size })
@@ -308,25 +333,29 @@ private fun TabsWithContent(
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             when (page) {
-                0 -> BrowseTabContent(tableData = tableData)
+                0 -> BrowseTabContent(tableData = tableData, isLoading = isLoadingTableData)
                 1 -> QueryTabContent(
                     queryText = queryText,
                     onQueryTextChanged = onQueryTextChanged,
                     onRunQuery = onRunQuery,
+                    queryEditing = queryEditing,
+                    onQueryEditingChange = onQueryEditingChange,
                     queryResults = queryResults,
                     queryStatus = queryStatus,
                     queryError = queryError,
                 )
 
-                2 -> SchemaTabContent(tableSchema = tableSchema)
+                2 -> SchemaTabContent(tableSchema = tableSchema, isLoading = isLoadingSchema)
             }
         }
     }
 }
 
 @Composable
-private fun BrowseTabContent(tableData: TableData?) {
-    if (tableData != null) {
+private fun BrowseTabContent(tableData: TableData?, isLoading: Boolean) {
+    if (tableData == null && isLoading) {
+        TabLoading(AlohomoraTestTags.Database.BROWSE)
+    } else if (tableData != null) {
         DataTableViewer(
             tableData = tableData,
             modifier = Modifier.testTag(AlohomoraTestTags.Database.BROWSE),
@@ -340,7 +369,7 @@ private fun BrowseTabContent(tableData: TableData?) {
         ) {
             EmptyState(
                 icon = Icons.Database,
-                title = "No data",
+                title = "No Data",
                 subtitle = "Select a table to browse its rows.",
             )
         }
@@ -352,16 +381,19 @@ private fun QueryTabContent(
     queryText: String,
     onQueryTextChanged: (String) -> Unit,
     onRunQuery: () -> Unit,
+    queryEditing: Boolean,
+    onQueryEditingChange: (Boolean) -> Unit,
     queryResults: TableData?,
     queryStatus: QueryStatus?,
     queryError: String?,
 ) {
+    val focusManager = LocalFocusManager.current
     Column(modifier = Modifier.fillMaxSize()) {
         // Query editor
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.35f)
+                .weight(if (queryEditing) 1f else 0.35f)
                 .background(
                     MaterialTheme.colorScheme.surfaceContainerLow,
                     MaterialTheme.shapes.large,
@@ -373,6 +405,7 @@ private fun QueryTabContent(
                 onValueChange = onQueryTextChanged,
                 placeholder = "SELECT * FROM …",
                 modifier = Modifier.fillMaxWidth().weight(1f)
+                    .onFocusChanged { onQueryEditingChange(it.hasFocus) }
                     .testTag(AlohomoraTestTags.Database.QUERY_EDITOR),
                 textStyle = MaterialTheme.typography.bodySmall,
                 singleLine = false,
@@ -390,7 +423,12 @@ private fun QueryTabContent(
 
                 AlohomoraFilledButton(
                     text = "Run",
-                    onClick = onRunQuery,
+                    // Clearing focus drops the keyboard, which is what brings the results back.
+                    onClick = {
+                        focusManager.clearFocus()
+                        onRunQuery()
+                    },
+                    enabled = queryText.isNotBlank(),
                     modifier = Modifier.testTag(AlohomoraTestTags.Database.QUERY_RUN),
                     leadingIcon = {
                         Icon(
@@ -403,48 +441,50 @@ private fun QueryTabContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
+        if (!queryEditing) {
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.md))
 
-        Column(
-            modifier = Modifier
-                .weight(0.65f)
-                .testTag(AlohomoraTestTags.Database.QUERY_RESULT),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .weight(0.65f)
+                    .testTag(AlohomoraTestTags.Database.QUERY_RESULT),
             ) {
-                Text(
-                    text = "RESULTS",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.tertiary,
-                )
-
-                queryStatus?.let { status -> QueryStatusChip(status) }
-            }
-
-            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
-
-            // The error replaces the result rather than sitting above it: a failed query publishes an
-            // empty table, and "No columns" under SQLite's message adds nothing but doubt.
-            if (queryError != null) {
-                ErrorMessage(
-                    message = queryError,
-                    modifier = Modifier.testTag(AlohomoraTestTags.Database.QUERY_ERROR),
-                )
-            } else if (queryResults != null) {
-                DataTableViewer(tableData = queryResults)
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    EmptyState(
-                        icon = Icons.Play,
-                        title = "No results yet",
-                        subtitle = "Write a query above and run it.",
+                    Text(
+                        text = "RESULTS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary,
                     )
+
+                    queryStatus?.let { status -> QueryStatusChip(status) }
+                }
+
+                Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.sm))
+
+                // The error replaces the result rather than sitting above it: a failed query publishes an
+                // empty table, and "No columns" under SQLite's message adds nothing but doubt.
+                if (queryError != null) {
+                    ErrorMessage(
+                        message = queryError,
+                        modifier = Modifier.testTag(AlohomoraTestTags.Database.QUERY_ERROR),
+                    )
+                } else if (queryResults != null) {
+                    DataTableViewer(tableData = queryResults)
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyState(
+                            icon = Icons.Play,
+                            title = "No Results Yet",
+                            subtitle = "Write a query above and run it.",
+                        )
+                    }
                 }
             }
         }
@@ -490,7 +530,12 @@ private fun QueryStatusChip(status: QueryStatus) {
             tint = accent,
         )
         Text(
-            text = "${status.executionTimeMs}ms",
+            // A failed query was never timed, and a 100-row read really is sub-millisecond.
+            text = when {
+                !status.success -> "Failed"
+                status.executionTimeMs < 1 -> "${countLabel(status.rowsAffected, "row")} · <1 ms"
+                else -> "${countLabel(status.rowsAffected, "row")} · ${status.executionTimeMs} ms"
+            },
             style = MaterialTheme.typography.labelSmall,
             color = accent,
         )
@@ -498,8 +543,10 @@ private fun QueryStatusChip(status: QueryStatus) {
 }
 
 @Composable
-private fun SchemaTabContent(tableSchema: TableSchema?) {
-    if (tableSchema != null) {
+private fun SchemaTabContent(tableSchema: TableSchema?, isLoading: Boolean) {
+    if (tableSchema == null && isLoading) {
+        TabLoading(AlohomoraTestTags.Database.SCHEMA)
+    } else if (tableSchema != null) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -609,10 +656,22 @@ private fun SchemaTabContent(tableSchema: TableSchema?) {
         ) {
             EmptyState(
                 icon = Icons.Layers,
-                title = "No schema available",
+                title = "No Schema Available",
                 subtitle = "Select a table to inspect its columns.",
             )
         }
+    }
+}
+
+@Composable
+private fun TabLoading(testTag: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag(testTag),
+        contentAlignment = Alignment.Center,
+    ) {
+        AlohomoraLoadingIndicator()
     }
 }
 
@@ -621,12 +680,22 @@ private fun DataTableViewer(
     tableData: TableData,
     modifier: Modifier = Modifier,
 ) {
+    var openRow by remember(tableData) { mutableStateOf<Int?>(null) }
     val columns = tableData.columns.map { TableColumn(it.name, it.type) }
     AlohomoraTable(
         columns = columns,
         rows = tableData.rows,
         modifier = modifier,
+        onRowClick = { openRow = it },
     )
+    openRow?.let { index ->
+        val row = tableData.rows.getOrNull(index) ?: return@let
+        KeyValueDetailsSheet(
+            title = "Row ${index + 1}",
+            entries = tableData.columns.map { it.name to (row[it.name] ?: "NULL") },
+            onDismiss = { openRow = null },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

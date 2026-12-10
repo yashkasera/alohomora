@@ -5,15 +5,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.yashkasera.alohomora.common.AttentionItem
 import io.github.yashkasera.alohomora.common.mergeAttentionItems
+import io.github.yashkasera.alohomora.common.trace.toTraceSummaries
+import io.github.yashkasera.alohomora.deeplink.DeepLinkStore
 import io.github.yashkasera.alohomora.devtools.DevToolsDefaults
+import io.github.yashkasera.alohomora.domain.repository.SpanRepository
 import io.github.yashkasera.alohomora.devtools.DevToolsRuntime
 import io.github.yashkasera.alohomora.devtools.NetworkRuleEngine
 import io.github.yashkasera.alohomora.domain.repository.ErrorRepository
 import io.github.yashkasera.alohomora.domain.repository.EventsRepository
 import io.github.yashkasera.alohomora.domain.repository.TrafficRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 internal enum class DevConnectionStatus { Off, Disconnected, AwaitingAuth, Connected }
@@ -33,6 +39,8 @@ internal data class OverviewState(
     val trafficCount: Long = 0L,
     val errorCount: Long = 0L,
     val eventCount: Long = 0L,
+    val traceCount: Long = 0L,
+    val deepLinkCount: Long = 0L,
 )
 
 internal sealed class OverviewEvent {
@@ -48,6 +56,8 @@ internal class OverviewViewModel(
     private val errorRepository: ErrorRepository,
     private val trafficRepository: TrafficRepository,
     private val eventsRepository: EventsRepository,
+    private val spanRepository: SpanRepository,
+    private val deepLinkStore: DeepLinkStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(OverviewState())
@@ -103,6 +113,19 @@ internal class OverviewViewModel(
                     eventCount = events,
                 )
             }
+        }
+        viewModelScope.launch {
+            // Grouped with the same function as the Traces screen: there is deliberately no SQL
+            // definition of a trace on the device.
+            combine(
+                spanRepository.observeLatestSpans(DevToolsDefaults.SPAN_SNAPSHOT_LIMIT)
+                    .map { it.toTraceSummaries().size.toLong() }
+                    .flowOn(Dispatchers.Default),
+                deepLinkStore.history.map { it.size.toLong() },
+            ) { traces, links -> traces to links }
+                .collect { (traces, links) ->
+                    _state.value = _state.value.copy(traceCount = traces, deepLinkCount = links)
+                }
         }
     }
 

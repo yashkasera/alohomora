@@ -32,5 +32,6 @@ fun deepLinkOriginLabel(origin: String): String = when (origin) {
 fun deepLinkProblem(url: String): String? = when {
     url.isBlank() -> "Enter a deep link"
     ':' !in url -> "Include a scheme, e.g. app://path"
+    url.any { it.isWhitespace() } -> "A link cannot contain spaces"
     else -> null
 }

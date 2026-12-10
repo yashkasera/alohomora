@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTextButton
+import io.github.yashkasera.alohomora.ui.components.CodeKeyboardOptions
 import io.github.yashkasera.alohomora.ui.icons.Check
 import io.github.yashkasera.alohomora.ui.icons.CircleAlert
 import io.github.yashkasera.alohomora.ui.icons.Icons
@@ -226,6 +227,7 @@ fun JsonEditor(
                     textStyle = codeStyle.merge(
                         TextStyle(color = MaterialTheme.colorScheme.onSurface),
                     ),
+                    keyboardOptions = CodeKeyboardOptions,
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     modifier = Modifier
                         .weight(1f)

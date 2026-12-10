@@ -77,6 +77,7 @@ internal fun TraceSpanRow(
     isSelected: Boolean,
     onToggleCollapse: () -> Unit,
     onSelect: () -> Unit,
+    reserveToggle: Boolean = true,
 ) {
     val span = row.span
     val isError = span.isError()
@@ -103,7 +104,7 @@ internal fun TraceSpanRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.sm),
         ) {
-            Spacer(Modifier.width(IndentPerDepth * row.depth))
+            if (row.depth > 0) Spacer(Modifier.width(IndentPerDepth * row.depth))
 
             if (row.hasChildren) {
                 Box(
@@ -124,9 +125,10 @@ internal fun TraceSpanRow(
                         modifier = Modifier.size(MaterialTheme.dimens.icon.md),
                     )
                 }
-            } else {
+            } else if (reserveToggle) {
                 // Keeps leaf names aligned with their expandable siblings; without it the tree stops
-                // reading as a tree.
+                // reading as a tree. A trace with nothing to expand skips it, or its name sat ~60dp
+                // right of a bar that starts at the margin.
                 Spacer(Modifier.width(CollapseTargetSize))
             }
 

@@ -12,6 +12,7 @@ internal fun highlightText(
     query: String,
     normal: Color,
     highlight: Color = Color.Blue,
+    current: Boolean = false,
 ): AnnotatedString {
 
     if (query.isBlank()) {
@@ -32,9 +33,11 @@ internal fun highlightText(
         withStyle(SpanStyle(color = normal)) { append(text.substring(0, start)) }
 
         withStyle(
+            // The match the arrows landed on gets a fill; underline alone made it look like the rest.
             SpanStyle(
                 color = highlight,
                 textDecoration = TextDecoration.Underline,
+                background = if (current) highlight.copy(alpha = 0.25f) else Color.Unspecified,
             ),
         ) {
             append(text.substring(start, start + q.length))

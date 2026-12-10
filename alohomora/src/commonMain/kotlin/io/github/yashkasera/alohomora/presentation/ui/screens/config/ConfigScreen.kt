@@ -1,8 +1,6 @@
 package io.github.yashkasera.alohomora.presentation.ui.screens.config
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,17 +8,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,14 +26,14 @@ import io.github.yashkasera.alohomora.AlohomoraImpl
 import io.github.yashkasera.alohomora.common.DateUtils
 import io.github.yashkasera.alohomora.data.model.BuildMetadata
 import io.github.yashkasera.alohomora.data.model.toBuildMetadata
+import io.github.yashkasera.alohomora.presentation.ui.components.CopyIconButton
+import io.github.yashkasera.alohomora.presentation.ui.components.rememberClipboardCopy
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCard
 import io.github.yashkasera.alohomora.ui.components.AlohomoraCardDefaults
-import io.github.yashkasera.alohomora.ui.components.AlohomoraHorizontalDivider
 import io.github.yashkasera.alohomora.ui.components.AlohomoraIconButton
 import io.github.yashkasera.alohomora.ui.components.AlohomoraTopBar
 import io.github.yashkasera.alohomora.ui.icons.ArrowLeft
 import io.github.yashkasera.alohomora.ui.icons.Icons
-import io.github.yashkasera.alohomora.ui.icons.Layers
 import io.github.yashkasera.alohomora.ui.testing.AlohomoraTestTags
 import io.github.yashkasera.alohomora.ui.theme.AppTheme
 import io.github.yashkasera.alohomora.ui.theme.dimens
@@ -48,7 +44,9 @@ import io.github.yashkasera.alohomora.ui.components.LocalBottomInset
 internal fun ConfigScreen(
     onBackClick: () -> Unit = {},
 ) {
+    val clipboardCopy = rememberClipboardCopy()
     ConsoleScaffold(
+        snackbarHost = { SnackbarHost(clipboardCopy.snackbarHostState) },
         topBar = {
             AlohomoraTopBar(
                 title = "Config",
@@ -71,15 +69,10 @@ internal fun ConfigScreen(
                 .testTag(AlohomoraTestTags.Config.ROOT),
         ) {
             ConfigSection(title = "BUILD INFORMATION") {
-                BuildInfoGrid(buildConfig = AlohomoraImpl.config?.toBuildMetadata())
-            }
-
-            AlohomoraHorizontalDivider(modifier = Modifier.padding(vertical = MaterialTheme.dimens.margin.md))
-
-            AlohomoraImpl.config?.let {
-                ConfigSection(title = "ENVIRONMENT") {
-                    EnvironmentDetails(environment = it.variantName)
-                }
+                BuildInfoGrid(
+                    buildConfig = AlohomoraImpl.config?.toBuildMetadata(),
+                    onCopy = clipboardCopy.copy,
+                )
             }
 
             Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.huge + LocalBottomInset.current))
@@ -108,7 +101,7 @@ private fun ConfigSection(
 }
 
 @Composable
-private fun BuildInfoGrid(buildConfig: BuildMetadata?) {
+private fun BuildInfoGrid(buildConfig: BuildMetadata?, onCopy: (String) -> Unit = {}) {
     AlohomoraCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -125,6 +118,7 @@ private fun BuildInfoGrid(buildConfig: BuildMetadata?) {
             InfoItem(
                 label = "Branch",
                 value = buildConfig?.branch,
+                onCopy = onCopy,
             )
 
             InfoItem(
@@ -181,54 +175,8 @@ private fun BuildInfoGrid(buildConfig: BuildMetadata?) {
                 label = "Commit Hash",
                 value = buildConfig?.commitSha,
                 modifier = Modifier.fillMaxWidth(),
+                onCopy = onCopy,
             )
-        }
-    }
-}
-
-@Composable
-private fun EnvironmentDetails(environment: String) {
-    val iconTint = MaterialTheme.colorScheme.primary
-
-    AlohomoraCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(AlohomoraTestTags.Config.ENVIRONMENT),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = AlohomoraCardDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-        ),
-    ) {
-        Row(
-            modifier = Modifier.padding(MaterialTheme.dimens.margin.lg),
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.dimens.margin.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(MaterialTheme.dimens.icon.xl)
-                    .background(iconTint.copy(alpha = 0.12f), MaterialShapes.Bun.toShape()),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Layers,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(MaterialTheme.dimens.icon.lg),
-                )
-            }
-            Column {
-                Text(
-                    text = environment,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Text(
-                    text = "Current environment",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                )
-            }
         }
     }
 }
@@ -238,22 +186,31 @@ private fun InfoItem(
     label: String,
     value: String?,
     modifier: Modifier = Modifier,
+    onCopy: ((String) -> Unit)? = null,
 ) {
-    Column(modifier = modifier.testTag(AlohomoraTestTags.Config.info(label))) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
-        Text(
-            text = value ?: "--not-set--",
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (value != null)
-                MaterialTheme.colorScheme.onSurface
-            else
-                MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Row(
+        modifier = modifier.testTag(AlohomoraTestTags.Config.info(label)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.xs))
+            Text(
+                text = value ?: "--not-set--",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (value != null)
+                    MaterialTheme.colorScheme.onSurface
+                else
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (value != null && onCopy != null) {
+            CopyIconButton(description = "Copy $label", onClick = { onCopy(value) })
+        }
     }
 }
 
@@ -319,13 +276,6 @@ private fun ConfigScreenContentPreview() {
                     )
                 }
 
-                AlohomoraHorizontalDivider(
-                    modifier = Modifier.padding(vertical = MaterialTheme.dimens.margin.md),
-                )
-
-                ConfigSection(title = "ENVIRONMENT") {
-                    EnvironmentDetails(environment = "productionDebug")
-                }
 
                 Spacer(modifier = Modifier.height(MaterialTheme.dimens.margin.huge))
             }
