@@ -211,6 +211,33 @@ competing for those is how a debug library breaks a host app's crash reporter. S
 `recordError(reason:stackTrace:place:)` overload, which exists because a Swift `Error` is not a
 `KotlinThrowable`.
 
+### Stall watchdog
+
+`StallWatchdog` (`commonMain/.../stall/`) records main-thread stalls as `App.Stall` events, and stalls
+of `ANR_LEVEL_MILLIS` (5 s) or more also as a non-fatal `MainThreadStall` error. It starts from
+`initInternal` under the same DevTools gate as the crash handler; `Alohomora.setStallWatchdog` toggles
+it and sets the threshold (default 250 ms). Android only for now: the iOS actual is a no-op.
+
+- **Heartbeat, never `Looper.setMessageLogging`.** A Looper has one message printer, and taking it
+  would replace whatever the host or a library installed. The main thread reposts a beat every
+  `BEAT_MILLIS` and records how late each ran; a stall is a beat at least the threshold late, so
+  durations can read short by up to one beat (the UI says "≥"). The watchdog thread only checks the
+  last beat, sleeping as long as `step()` says.
+- **The engine is pure.** All threading comes in through `MainThreadProbe` and a clock, so
+  `StallWatchdogTest` drives it tick by tick in `commonTest`. Keep platform code in the probe.
+- **Three things are not stalls.** A debugger attached, the app in the background
+  (`ActivityTracker.isInBackground`, which ignores the stop/start of a configuration change), and a
+  watchdog thread waking later than planned by more than the threshold, meaning it was frozen
+  too. Each stops the heartbeat; beats from a stopped chain neither repost nor count.
+- **Its cost is wake-ups, not the step.** Measured on an S21 debug build, a 50 ms tick costs the same as
+  posting an empty `Runnable`. So main beats on its own instead of being pinged from another thread,
+  the watchdog thread wakes about 6 times a second when healthy, and it parks while paused
+  (`awaitForeground`, woken by `ActivityTracker`).
+- **Write the error row straight to `ErrorRepository`.** `persistError` would also mirror an
+  `App.Exception` event, doubling the stall in Events.
+- Reports are capped at `MAX_REPORTS_PER_WINDOW` a minute, because device-side events are capped and
+  a janky screen would otherwise evict every other event. The next report carries `suppressedBefore`.
+
 ### Trace capture
 
 `Alohomora.recordSpan(...)` is the entire ingestion surface. **Alohomora depends on no tracing SDK,

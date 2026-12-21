@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import io.github.yashkasera.alohomora.stall.AndroidStallWatchdog
 import java.lang.ref.WeakReference
 
 internal data class ActivityEvent(
@@ -65,6 +66,22 @@ internal object ActivityTracker : Application.ActivityLifecycleCallbacks {
     var applicationContext: Context? = null
         private set
 
+    // Main-thread writes only, so plain increments on volatile fields are safe.
+    @Volatile
+    private var startedActivities = 0
+
+    @Volatile
+    private var everStarted = false
+
+    private var changingConfigurations = false
+
+    // Before the first Activity the app is cold-starting, which counts as foreground.
+    val isInBackground: Boolean
+        get() = everStarted && startedActivities == 0
+
+    val hasStartedActivity: Boolean
+        get() = startedActivities > 0
+
     fun attach(application: Application) {
         applicationContext = application.applicationContext
         application.registerActivityLifecycleCallbacks(this)
@@ -99,6 +116,10 @@ internal object ActivityTracker : Application.ActivityLifecycleCallbacks {
     }
 
     override fun onActivityStarted(activity: Activity) {
+        everStarted = true
+        if (changingConfigurations) changingConfigurations = false else startedActivities++
+        AndroidStallWatchdog.onForeground()
+        AndroidShakeToOpen.sync()
         record(activity, ActivityState.STARTED)
     }
 
@@ -115,6 +136,14 @@ internal object ActivityTracker : Application.ActivityLifecycleCallbacks {
     }
 
     override fun onActivityStopped(activity: Activity) {
+        // A rotation stops and restarts the Activity; counting the gap as background would pause the
+        // stall watchdog exactly while the main thread recreates the screen.
+        if (activity.isChangingConfigurations) {
+            changingConfigurations = true
+        } else {
+            startedActivities = (startedActivities - 1).coerceAtLeast(0)
+        }
+        AndroidShakeToOpen.sync()
         record(activity, ActivityState.STOPPED)
     }
 

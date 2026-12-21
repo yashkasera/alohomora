@@ -103,6 +103,8 @@ class ShowcaseSessionRule : TestRule {
                 // Installed unconditionally at init; a device jostled mid-run would otherwise
                 // launch DevToolsActivity over whatever the test was asserting against.
                 Alohomora.setShakeToOpenEnabled(false)
+                // A slow app launch would otherwise add stall events and errors under the assertions.
+                Alohomora.setStallWatchdog(enabled = false)
                 base.evaluate()
             }
         }

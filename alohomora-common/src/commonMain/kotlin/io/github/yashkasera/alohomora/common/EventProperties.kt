@@ -49,6 +49,7 @@ fun String.clampLines(max: Int): String {
  * none. Rows show this collapsed so a screen holds more than three events.
  */
 fun Event.propertiesSummary(): String? {
+    stallSummary()?.let { return it }
     val obj = properties?.takeUnless { it is JsonNull } as? JsonObject ?: return null
     if (obj.isEmpty()) return null
     return obj.entries.joinToString(" · ") { (key, value) ->

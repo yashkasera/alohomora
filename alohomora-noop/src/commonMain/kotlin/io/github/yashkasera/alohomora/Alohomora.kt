@@ -68,6 +68,8 @@ object Alohomora {
 
     fun setShakeToOpenEnabled(enabled: Boolean) = Unit
 
+    fun setStallWatchdog(enabled: Boolean, thresholdMillis: Long = 250L) = Unit
+
     fun startDevToolsServer(port: Int = 53999): Boolean = false
 
     fun stopDevToolsServer() = Unit

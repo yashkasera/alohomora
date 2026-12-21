@@ -17,6 +17,8 @@ object ShowcaseTestTags {
 
     const val CRASH = "showcase_crash"
     const val RECORD_ERROR = "showcase_record_error"
+    const val FREEZE = "showcase_freeze"
+    const val ANR_FREEZE = "showcase_anr_freeze"
 
     const val USERNAME = "showcase_username"
     const val AUTO_REFRESH = "showcase_auto_refresh"

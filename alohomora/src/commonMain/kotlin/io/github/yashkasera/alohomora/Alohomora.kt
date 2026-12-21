@@ -113,6 +113,13 @@ object Alohomora {
     fun setShakeToOpenEnabled(enabled: Boolean) = AlohomoraImpl.setShakeToOpenEnabled(enabled)
 
     /**
+     * Turns the main-thread stall watchdog on or off and sets how long a stall must last to be
+     * recorded. On by default at 250 ms, Android only for now; stalls appear in Events as `App.Stall`.
+     */
+    fun setStallWatchdog(enabled: Boolean, thresholdMillis: Long = 250L) =
+        AlohomoraImpl.setStallWatchdog(enabled, thresholdMillis)
+
+    /**
      * Starts the DevTools server so the desktop console can connect.
      *
      * Gated by DevTools activation like every other entry point: a debuggable host app (Android

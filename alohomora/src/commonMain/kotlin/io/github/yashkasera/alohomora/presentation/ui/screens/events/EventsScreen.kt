@@ -38,6 +38,7 @@ import io.github.yashkasera.alohomora.common.DateUtils
 import io.github.yashkasera.alohomora.common.Event
 import io.github.yashkasera.alohomora.common.clampLines
 import io.github.yashkasera.alohomora.common.isCrashEvent
+import io.github.yashkasera.alohomora.common.isStallEvent
 import io.github.yashkasera.alohomora.common.prettyProperties
 import io.github.yashkasera.alohomora.presentation.ui.components.EventsDetailsSheet
 import io.github.yashkasera.alohomora.presentation.ui.components.LoadMoreNearEnd
@@ -225,13 +226,15 @@ internal fun EventItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isFatal = event.isCrashEvent
+    val accent = when {
+        event.isCrashEvent -> MaterialTheme.alohomoraColors.fatal
+        event.isStallEvent -> MaterialTheme.alohomoraColors.warning
+        else -> null
+    }
     val viewedColors = rememberViewedStateColors(
         isViewed = event.isViewed,
-        unviewedTitleColor = if (isFatal) MaterialTheme.alohomoraColors.fatal
-        else MaterialTheme.colorScheme.onSurface,
-        viewedTitleColor = if (isFatal) MaterialTheme.alohomoraColors.fatal
-        else MaterialTheme.colorScheme.onSurfaceVariant,
+        unviewedTitleColor = accent ?: MaterialTheme.colorScheme.onSurface,
+        viewedTitleColor = accent ?: MaterialTheme.colorScheme.onSurfaceVariant,
     )
     AlohomoraCard(
         onClick = onClick,
@@ -242,12 +245,12 @@ internal fun EventItem(
         ),
     ) {
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            if (isFatal) {
+            if (accent != null) {
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
                         .width(MaterialTheme.dimens.stroke.medium)
-                        .background(MaterialTheme.alohomoraColors.fatal),
+                        .background(accent),
                 )
             }
             Column(
