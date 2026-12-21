@@ -2,7 +2,7 @@ name: alohomora_flutter
 description: >-
   Flutter bridge for Alohomora — stream network traffic, distributed traces,
   events, and errors from a debug Flutter app to the Alohomora desktop console.
-version: 1.5.0
+version: 1.6.0
 homepage: https://github.com/yashkasera/Alohomora
 repository: https://github.com/yashkasera/Alohomora
 

@@ -31,8 +31,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "AlohomoraKit",
-            url: "https://github.com/yashkasera/Alohomora/releases/download/v1.4.0/AlohomoraKit.xcframework.zip",
-            checksum: "dbe00e840063ce50fde994e308cb5349d70774ea109abf333405faf7600ffd53"
+            url: "https://github.com/yashkasera/Alohomora/releases/download/v1.6.0/AlohomoraKit.xcframework.zip",
+            checksum: "4a679e55be815394132a4b03491bcf06ab2b33a3b22e3bf37997857de4a84297"
         ),
         .target(
             name: "AlohomoraKitSwift",
